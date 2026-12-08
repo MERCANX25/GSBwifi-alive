@@ -53,6 +53,7 @@ type Config struct {
 	Credentials   Credentials
 	TargetSSID    string
 	CheckInterval time.Duration
+	LogLevel      string
 	Portal        Portal
 	Paths         Paths
 }
@@ -72,6 +73,7 @@ type LoadOptions struct {
 type fileConfig struct {
 	TargetSSID    string      `yaml:"target_ssid"`
 	CheckInterval int         `yaml:"check_interval"`
+	LogLevel      string      `yaml:"log_level"`
 	LoginURL      string      `yaml:"login_url"`
 	LogoutURL     string      `yaml:"logout_url"`
 	TestURL       string      `yaml:"test_url"`
@@ -94,6 +96,7 @@ type filePortal struct {
 func Defaults() *Config {
 	return &Config{
 		CheckInterval: DefaultCheckInterval,
+		LogLevel:      "info",
 		Portal: Portal{
 			LoginURL:      DefaultLoginURL,
 			LogoutURL:     DefaultLogoutURL,
@@ -179,6 +182,9 @@ func applyConfigFile(cfg *Config, path string, required bool) error {
 	}
 	if fc.CheckInterval != 0 {
 		cfg.CheckInterval = time.Duration(fc.CheckInterval) * time.Second
+	}
+	if strings.TrimSpace(fc.LogLevel) != "" {
+		cfg.LogLevel = strings.TrimSpace(fc.LogLevel)
 	}
 	applyPortalFile(cfg, filePortal{
 		LoginURL:      fc.LoginURL,
@@ -282,6 +288,12 @@ func (c *Config) Validate() error {
 	}
 	if strings.TrimSpace(c.Portal.SuccessText) == "" {
 		problems = append(problems, "portal.success_text must not be empty")
+	}
+	switch strings.ToLower(strings.TrimSpace(c.LogLevel)) {
+	case "", "debug", "info", "warn", "warning", "error":
+		// ok
+	default:
+		problems = append(problems, fmt.Sprintf("log_level must be one of debug, info, warn, error (got %q)", c.LogLevel))
 	}
 
 	if len(problems) > 0 {

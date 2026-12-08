@@ -104,6 +104,8 @@ func applyKey(cfg *Config, key, value string) error {
 		cfg.Portal.PasswordField = value
 	case "GSBWIFI_SUCCESS_TEXT":
 		cfg.Portal.SuccessText = value
+	case "GSBWIFI_LOG_LEVEL":
+		cfg.LogLevel = value
 	case "GSBWIFI_CONFIG":
 		// Handled while resolving paths.
 	default:

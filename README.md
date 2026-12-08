@@ -108,6 +108,7 @@ Yapılandırma önceliği: **`GSBWIFI_*` ortam değişkenleri > `config_dir/.env
 | `GSBWIFI_SIFRE` | Şifre |
 | `GSBWIFI_TARGET_SSID` | İsteğe bağlı SSID filtresi |
 | `GSBWIFI_CHECK_INTERVAL` | Kontrol aralığı (sn, en az 5) |
+| `GSBWIFI_LOG_LEVEL` | Log seviyesi (`debug`, `info`, `warn`, `error`) |
 | `GSBWIFI_LOGIN_URL` | Portal giriş URL'i (HTTPS zorunlu) |
 | `GSBWIFI_LOGOUT_URL` | Portal çıkış URL'i |
 | `GSBWIFI_TEST_URL` | Bağlantı test URL'i |
@@ -240,8 +241,17 @@ export WIFISENTINEL_PORTAL_HELPER_STATUS_CMD="gsbwifi-alive status --json"
 ## Loglar, KVKK ve destek paketi
 
 - Loglar platform standardındaki log dizinine yazılır: dosya başına **5 MB**, en fazla **5 dosya**.
-- Her satır RFC3339 zaman damgası ve `version`, `os`, `arch` alanlarını içerir.
+- Her satır RFC3339 zaman damgası ve `app`, `version`, `os`, `arch`, `component` alanlarını içerir.
+- Seviye `config.yaml` içindeki `log_level` veya `GSBWIFI_LOG_LEVEL` ile ayarlanır (`debug|info|warn|error`). Tek seferlik çalıştırmalarda `--log-level debug` ile ayrıntı artırılabilir; `debug` modunda kaynak dosya/satır bilgisi de eklenir.
 - **Portal yanıt gövdeleri asla loglanmaz.** `Secret` tipi ve checksum doğrulamalı T.C. Kimlik filtresi kimlik bilgilerini maskeler.
+- Sorun giderme için tipik akış:
+
+```bash
+gsbwifi-alive check --log-level debug
+gsbwifi-alive once --log-level debug
+gsbwifi-alive logs --tail 100
+gsbwifi-alive logs --export --redact-level standard
+```
 - `logs --export` son logları, OS/sürüm bilgisini ve maskelenmiş yapılandırma özetini toplar; paket oluşturulmadan önce anonimleştirilmiş önizleme gösterilir ve onay istenir (`--yes` ile atlanır).
   - `--redact-level standard`: Dışa aktarım başına rastgele tuz ile deterministik kısa karma (`[redacted:7f3a]`). Aynı paket içinde korelasyon korunur, farklı paketler arasında eşleştirme yapılamaz.
   - `--redact-level strict`: Her hassas değer `***`.

@@ -13,6 +13,10 @@ target_ssid: ""
 # Kontrol aralığı (saniye, en az 5).
 check_interval: 60
 
+# Log seviyesi: debug | info | warn | error
+# debug sorun giderme içindir (kaynak satırı ekler); info normal çalışmadır.
+log_level: info
+
 portal:
   # Giriş yalnızca HTTPS üzerinden yapılır; TLS doğrulaması kapatılamaz.
   login_url: "https://wifi.gsb.gov.tr/j_spring_security_check"

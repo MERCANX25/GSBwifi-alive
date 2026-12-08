@@ -9,12 +9,12 @@ package daemon
 import (
 	"context"
 	"errors"
-	"io"
 	"log/slog"
 	"sync"
 	"time"
 
 	"github.com/Mefamex/GSBwifi-alive/internal/config"
+	"github.com/Mefamex/GSBwifi-alive/internal/logx"
 	"github.com/Mefamex/GSBwifi-alive/internal/plugin"
 	"github.com/Mefamex/GSBwifi-alive/internal/portal"
 )
@@ -68,7 +68,7 @@ func New(opts Options) (*Daemon, error) {
 	}
 	logger := opts.Logger
 	if logger == nil {
-		logger = slog.New(slog.NewTextHandler(io.Discard, nil))
+		logger = logx.NewDiscardLogger()
 	}
 	now := opts.Now
 	if now == nil {
@@ -105,6 +105,8 @@ func (d *Daemon) Run(ctx context.Context) error {
 	d.log.Info("daemon started",
 		"interval_seconds", int(d.cfg.CheckInterval/time.Second),
 		"target_ssid_filter", d.cfg.TargetSSID != "",
+		"state_dir", d.cfg.Paths.StateDir,
+		"log_dir", d.cfg.Paths.LogDir,
 	)
 	defer func() {
 		d.running = false
@@ -169,6 +171,7 @@ func (d *Daemon) Cycle(ctx context.Context) plugin.Status {
 	if !onTarget {
 		status.State = plugin.StateDisconnected
 		status.Details.InternetOnline = false
+		d.log.Debug("skipping portal check: not on target network", "target_ssid_filter", d.cfg.TargetSSID != "")
 		d.finish(&status)
 		return status
 	}
@@ -189,6 +192,7 @@ func (d *Daemon) Cycle(ctx context.Context) plugin.Status {
 	case portal.StatusPortalLoginNeeded:
 		status.State = plugin.StateLoginInProgress
 		status.Details.InternetOnline = false
+		d.log.Info("captive portal detected; attempting login")
 		d.persist(status)
 
 		if loginErr := d.portal.Login(ctx, d.cfg.Credentials.TCKimlik, d.cfg.Credentials.Sifre); loginErr != nil {
@@ -231,7 +235,31 @@ func (d *Daemon) finish(status *plugin.Status) {
 	if status.State == plugin.StateConnected {
 		status.LastError = ""
 	}
+	d.logCycle(*status)
 	d.persist(*status)
+}
+
+func (d *Daemon) logCycle(status plugin.Status) {
+	attrs := []any{
+		"state", status.State,
+		"running", status.Running,
+		"internet_online", status.Details.InternetOnline,
+		"on_target_network", status.Details.OnTargetNetwork,
+	}
+	if status.Details.CurrentSSID != "" {
+		attrs = append(attrs, "current_ssid", status.Details.CurrentSSID)
+	}
+	if status.LastError != "" {
+		attrs = append(attrs, "error_code", status.LastError)
+	}
+	switch status.State {
+	case plugin.StateConnected:
+		d.log.Info("connectivity cycle", attrs...)
+	case plugin.StateCaptchaRequired, plugin.StateLoginFailed, plugin.StateDisconnected:
+		d.log.Warn("connectivity cycle", attrs...)
+	default:
+		d.log.Info("connectivity cycle", attrs...)
+	}
 }
 
 func (d *Daemon) persist(status plugin.Status) {

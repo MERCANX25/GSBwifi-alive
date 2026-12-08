@@ -133,6 +133,7 @@ func runLegacy(args []string, stdout, stderr io.Writer) int {
 func cmdRun(args []string, stdout, stderr io.Writer) int {
 	fs := newFlagSet("run", stderr)
 	configPath := addConfigFlag(fs)
+	logLevel := fs.String("log-level", "", "log level (debug, info, warn, error)")
 	if err := fs.Parse(args); err != nil {
 		return flagExit(err)
 	}
@@ -141,6 +142,9 @@ func cmdRun(args []string, stdout, stderr io.Writer) int {
 	if err != nil {
 		fmt.Fprintln(stderr, err)
 		return exitError
+	}
+	if *logLevel != "" {
+		cfg.LogLevel = *logLevel
 	}
 	if err := cfg.Validate(); err != nil {
 		fmt.Fprintln(stderr, err)
@@ -151,9 +155,10 @@ func cmdRun(args []string, stdout, stderr io.Writer) int {
 		return exitError
 	}
 
-	logger, closeLog := openLogger(cfg, stderr)
+	logger, closeLog := openLoggerComponent(cfg, stderr, "run")
 	defer closeLog()
 	warnPermissions(cfg, logger)
+	logger.Info("run command starting", "check_interval_seconds", int(cfg.CheckInterval/time.Second), "target_ssid_filter", cfg.TargetSSID != "")
 
 	portalClient, err := portal.New(portalConfig(cfg))
 	if err != nil {
@@ -185,6 +190,7 @@ func cmdRun(args []string, stdout, stderr io.Writer) int {
 func cmdOnce(args []string, stdout, stderr io.Writer) int {
 	fs := newFlagSet("once", stderr)
 	configPath := addConfigFlag(fs)
+	logLevel := fs.String("log-level", "", "log level (debug, info, warn, error)")
 	asJSON := fs.Bool("json", false, "print JSON status")
 	if err := fs.Parse(args); err != nil {
 		return flagExit(err)
@@ -195,10 +201,14 @@ func cmdOnce(args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintln(stderr, err)
 		return exitError
 	}
+	if *logLevel != "" {
+		cfg.LogLevel = *logLevel
+	}
 
-	logger, closeLog := openLogger(cfg, stderr)
+	logger, closeLog := openLoggerComponent(cfg, stderr, "once")
 	defer closeLog()
 	warnPermissions(cfg, logger)
+	logger.Info("once command starting")
 
 	portalClient, err := portal.New(portalConfig(cfg))
 	if err != nil {
@@ -286,6 +296,7 @@ func cmdStatus(args []string, stdout, stderr io.Writer) int {
 func cmdLogout(args []string, stdout, stderr io.Writer) int {
 	fs := newFlagSet("logout", stderr)
 	configPath := addConfigFlag(fs)
+	logLevel := fs.String("log-level", "", "log level (debug, info, warn, error)")
 	if err := fs.Parse(args); err != nil {
 		return flagExit(err)
 	}
@@ -295,9 +306,13 @@ func cmdLogout(args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintln(stderr, err)
 		return exitError
 	}
-	logger, closeLog := openLogger(cfg, stderr)
+	if *logLevel != "" {
+		cfg.LogLevel = *logLevel
+	}
+	logger, closeLog := openLoggerComponent(cfg, stderr, "logout")
 	defer closeLog()
 	warnPermissions(cfg, logger)
+	logger.Info("logout requested")
 
 	portalClient, err := portal.New(portalConfig(cfg))
 	if err != nil {
@@ -307,9 +322,12 @@ func cmdLogout(args []string, stdout, stderr io.Writer) int {
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
 	if err := portalClient.Logout(ctx); err != nil {
-		fmt.Fprintf(stderr, "çıkış başarısız: %s\n", portal.CodeOf(err))
+		code := portal.CodeOf(err)
+		logger.Error("logout failed", "error_code", code)
+		fmt.Fprintf(stderr, "çıkış başarısız: %s\n", code)
 		return exitError
 	}
+	logger.Info("logout request sent")
 	fmt.Fprintln(stdout, "çıkış isteği gönderildi")
 
 	// Update the persisted status only when no daemon owns it.
@@ -342,6 +360,7 @@ type checkReport struct {
 func cmdCheck(args []string, stdout, stderr io.Writer) int {
 	fs := newFlagSet("check", stderr)
 	configPath := addConfigFlag(fs)
+	logLevel := fs.String("log-level", "", "log level (debug, info, warn, error)")
 	asJSON := fs.Bool("json", false, "print JSON report")
 	testLogin := fs.Bool("test-login", false, "attempt a real portal login")
 	testLogout := fs.Bool("test-logout", false, "attempt a real portal logout")
@@ -354,7 +373,29 @@ func cmdCheck(args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintln(stderr, err)
 		return exitError
 	}
+	if *logLevel != "" {
+		cfg.LogLevel = *logLevel
+	}
 	report := checkReport{Paths: plugin.FromConfig(cfg.Paths), PortalState: string(portal.StatusDisconnected)}
+
+	started := time.Now()
+	if err := cfg.EnsureDirs(); err == nil {
+		logger, closeLog := openLoggerComponent(cfg, stderr, "check")
+		defer closeLog()
+		warnPermissions(cfg, logger)
+		logger.Debug("check started", "test_login", *testLogin, "test_logout", *testLogout)
+		defer func() {
+			logger.Info("check completed",
+				"config_ok", report.ConfigOK,
+				"portal_state", report.PortalState,
+				"internet_online", report.InternetOnline,
+				"error_code", report.ErrorCode,
+				"test_login", report.TestLogin,
+				"test_logout", report.TestLogout,
+				"duration_ms", time.Since(started).Milliseconds(),
+			)
+		}()
+	}
 
 	if validateErr := cfg.Validate(); validateErr != nil {
 		report.ConfigError = validateErr.Error()
@@ -545,7 +586,7 @@ func exportSummary(cfg *config.Config, paths config.Paths) string {
 	var b strings.Builder
 	fmt.Fprintf(&b, "version: %s\ngo: %s\nos: %s\narch: %s\n", version, runtime.Version(), runtime.GOOS, runtime.GOARCH)
 	fmt.Fprintf(&b, "config_dir: %s\nstate_dir: %s\nlog_dir: %s\n", paths.ConfigDir, paths.StateDir, paths.LogDir)
-	fmt.Fprintf(&b, "check_interval_seconds: %d\ntarget_ssid_filter: %t\n", int(cfg.CheckInterval/time.Second), cfg.TargetSSID != "")
+	fmt.Fprintf(&b, "check_interval_seconds: %d\ntarget_ssid_filter: %t\nlog_level: %s\n", int(cfg.CheckInterval/time.Second), cfg.TargetSSID != "", cfg.LogLevel)
 	fmt.Fprintf(&b, "login_url: %s\nlogout_url: %s\ntest_url: %s\n", cfg.Portal.LoginURL, cfg.Portal.LogoutURL, cfg.Portal.TestURL)
 	fmt.Fprintf(&b, "username_field: %s\npassword_field: %s\n", cfg.Portal.UsernameField, cfg.Portal.PasswordField)
 	fmt.Fprintf(&b, "success_text: %s\n", cfg.Portal.SuccessText)
@@ -629,10 +670,18 @@ func portalConfig(cfg *config.Config) portal.Config {
 }
 
 func openLogger(cfg *config.Config, stderr io.Writer) (*slog.Logger, func() error) {
+	return openLoggerComponent(cfg, stderr, "")
+}
+
+func openLoggerComponent(cfg *config.Config, stderr io.Writer, component string) (*slog.Logger, func() error) {
+	level := logx.ParseLevel(cfg.LogLevel)
 	logger, closeFn, err := logx.Setup(logx.SetupOptions{
-		Dir:     cfg.Paths.LogDir,
-		Version: version,
-		Stderr:  stderr,
+		Dir:       cfg.Paths.LogDir,
+		Version:   version,
+		Component: component,
+		Level:     level,
+		AddSource: level <= slog.LevelDebug,
+		Stderr:    stderr,
 	})
 	if err != nil {
 		fmt.Fprintf(stderr, "uyarı: dosya logu açılamadı: %v\n", err)
@@ -775,6 +824,16 @@ Komutlar:
   logs       Son logları göster; --export ile anonim destek paketi üret
   version    Sürümü yazdır
   help       Bu metni göster
+
+Seçenekler (ilgili komutlarda):
+  --config <dosya>      config.yaml yolu (veya GSBWIFI_CONFIG)
+  --log-level <seviye>  debug | info | warn | error (run/once/check/logout)
+  --json                Makine okunabilir JSON çıktı (status/check/paths/once)
+  logs --tail N         Son N log satırını göster (varsayılan 20)
+  logs --export         Anonim destek paketi (.zip) üret
+  logs --redact-level   standard | strict
+  logs --out <dosya>    Export çıktı yolu
+  logs --yes            Export onay sorusunu atla
 
 Eski Python bayrakları (alias): --daemon/-d, --once/-o, --status/-s,
 --logout/-l, --config/-c, --version/-V

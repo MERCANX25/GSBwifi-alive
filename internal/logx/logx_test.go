@@ -154,13 +154,30 @@ func TestSetupFormatsRFC3339AndMasks(t *testing.T) {
 	if !timePattern.MatchString(output) {
 		t.Fatalf("time is not RFC3339: %s", output)
 	}
-	for _, key := range []string{"version=test", "os=", "arch="} {
+	for _, key := range []string{"app=gsbwifi-alive", "version=test", "os=", "arch="} {
 		if !strings.Contains(output, key) {
 			t.Fatalf("missing %s in %s", key, output)
 		}
 	}
 	if strings.Contains(output, validTC) {
 		t.Fatal("TC leaked")
+	}
+}
+
+func TestParseLevel(t *testing.T) {
+	cases := map[string]string{
+		"":        "INFO",
+		"info":    "INFO",
+		"debug":   "DEBUG",
+		"warn":    "WARN",
+		"warning": "WARN",
+		"error":   "ERROR",
+		"bogus":   "INFO",
+	}
+	for in, want := range cases {
+		if got := ParseLevel(in).String(); got != want {
+			t.Fatalf("ParseLevel(%q)=%s want %s", in, got, want)
+		}
 	}
 }
 

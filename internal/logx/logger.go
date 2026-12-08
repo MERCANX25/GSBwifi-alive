@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"strings"
 	"time"
 )
 
@@ -18,8 +19,12 @@ type SetupOptions struct {
 	Dir string
 	// Version, OS and arch are attached to every record.
 	Version string
+	// Component identifies the command/runtime emitting logs (run/once/check/...).
+	Component string
 	// Level defaults to slog.LevelInfo.
 	Level slog.Level
+	// AddSource includes source file/line for debug/error troubleshooting.
+	AddSource bool
 	// Stderr receives a copy of every record. Nil means os.Stderr; use
 	// io.Discard to disable console output.
 	Stderr io.Writer
@@ -63,7 +68,8 @@ func Setup(opts SetupOptions) (*slog.Logger, func() error, error) {
 	}
 
 	handler := slog.NewTextHandler(io.MultiWriter(writers...), &slog.HandlerOptions{
-		Level: level,
+		Level:     level,
+		AddSource: opts.AddSource,
 		ReplaceAttr: func(_ []string, attr slog.Attr) slog.Attr {
 			if attr.Key == slog.TimeKey && attr.Value.Kind() == slog.KindTime {
 				return slog.String(slog.TimeKey, attr.Value.Time().Format(time.RFC3339))
@@ -72,10 +78,35 @@ func Setup(opts SetupOptions) (*slog.Logger, func() error, error) {
 		},
 	})
 
-	logger := slog.New(maskingHandler{inner: handler}).With(
+	attrs := []any{
+		slog.String("app", "gsbwifi-alive"),
 		slog.String("version", opts.Version),
 		slog.String("os", runtime.GOOS),
 		slog.String("arch", runtime.GOARCH),
-	)
+	}
+	if strings.TrimSpace(opts.Component) != "" {
+		attrs = append(attrs, slog.String("component", strings.TrimSpace(opts.Component)))
+	}
+	logger := slog.New(maskingHandler{inner: handler}).With(attrs...)
 	return logger, closeFn, setupErr
+}
+
+// ParseLevel converts a user-provided level name to slog.Level.
+// Unknown or empty values default to info.
+func ParseLevel(value string) slog.Level {
+	switch strings.ToLower(strings.TrimSpace(value)) {
+	case "debug":
+		return slog.LevelDebug
+	case "warn", "warning":
+		return slog.LevelWarn
+	case "error":
+		return slog.LevelError
+	default:
+		return slog.LevelInfo
+	}
+}
+
+// NewDiscardLogger returns a logger that drops all output.
+func NewDiscardLogger() *slog.Logger {
+	return slog.New(slog.NewTextHandler(io.Discard, nil))
 }
