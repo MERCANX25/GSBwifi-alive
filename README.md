@@ -63,7 +63,26 @@ make test
 
 ### Kimlik bilgileri (`.env`)
 
-`config.example.yaml` ve `.env.example` şablonlarını config dizinine kopyalayın:
+En kolay yol (önerilen): binary ile kaydedin (dosya otomatik `0600` oluşturulur):
+
+```bash
+gsbwifi-alive config set
+# istenirse:
+# gsbwifi-alive config set --tc 12345678901 --password 'sifre'
+# gsbwifi-alive config show
+```
+
+### Ayar dosyası (`config.yaml`)
+
+TC/şifre dışındaki ayarları (kontrol aralığı, log seviyesi vb.) dosyadan yönetmek için:
+
+```bash
+gsbwifi-alive config init    # config dizinine config.yaml şablonu oluşturur
+# sonra dosyayı düzenleyin (check_interval, log_level, target_ssid, portal...)
+gsbwifi-alive config show    # etkin ayarları gösterir
+```
+
+Elle ayarlamak isterseniz şablonu kopyalayın:
 
 ```bash
 mkdir -p ~/.config/gsbwifi-alive
@@ -126,6 +145,9 @@ Yapılandırma önceliği: **`GSBWIFI_*` ortam değişkenleri > `config_dir/.env
 ## Kullanım
 
 ```bash
+gsbwifi-alive config init             # config.yaml şablonunu oluştur (ayarlar için)
+gsbwifi-alive config set              # TC/şifreyi sorar ve config_dir/.env'ye kaydeder
+gsbwifi-alive config show             # ayar durumunu gösterir (sırlar maskeli)
 gsbwifi-alive run                 # sürekli çalış (ön planda)
 gsbwifi-alive once                # tek kontrol, gerekirse giriş
 gsbwifi-alive status              # son durum

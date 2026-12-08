@@ -75,6 +75,11 @@ func run(args []string, stdout, stderr io.Writer) int {
 		return cmdPaths(args[1:], stdout, stderr)
 	case "logs":
 		return cmdLogs(args[1:], stdout, stderr)
+	case "config", "settings":
+		if args[0] == "settings" && len(args[1:]) == 0 {
+			return cmdConfig([]string{"show"}, stdout, stderr)
+		}
+		return cmdConfig(args[1:], stdout, stderr)
 	default:
 		fmt.Fprintf(stderr, "bilinmeyen komut: %s\n\n", args[0])
 		printUsage(stderr)
@@ -822,6 +827,8 @@ Komutlar:
   check      Canlı teşhis (--test-login, --test-logout, --json)
   paths      Platform standardı yolları göster (--json)
   logs       Son logları göster; --export ile anonim destek paketi üret
+  config     Kimlik bilgisi (.env) ayarla/göster (set, show, path)
+  settings   Ayarları göster (config show için kısa yol)
   version    Sürümü yazdır
   help       Bu metni göster
 
@@ -839,6 +846,8 @@ Eski Python bayrakları (alias): --daemon/-d, --once/-o, --status/-s,
 --logout/-l, --config/-c, --version/-V
 
 Örnekler:
+  gsbwifi-alive config set                 # TC/şifreyi sorar ve kaydeder
+  gsbwifi-alive config show                 # ayar durumunu gösterir (maskeli)
   gsbwifi-alive once
   gsbwifi-alive run --config ~/.config/gsbwifi-alive/config.yaml
   gsbwifi-alive status --json

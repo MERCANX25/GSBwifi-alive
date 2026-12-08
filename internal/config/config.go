@@ -322,6 +322,10 @@ func validateURL(name, raw string, requireHTTPS bool) error {
 	return nil
 }
 
+// IsPlaceholderSecret reports whether a value looks like an unset template
+// secret. Exported for CLI helpers.
+func IsPlaceholderSecret(value string) bool { return isPlaceholder(value) }
+
 func isPlaceholder(value string) bool {
 	trimmed := strings.TrimSpace(value)
 	if trimmed == "" {
