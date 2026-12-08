@@ -145,11 +145,18 @@ Yapılandırma önceliği: **`GSBWIFI_*` ortam değişkenleri > `config_dir/.env
 ## Kullanım
 
 ```bash
-gsbwifi-alive config init             # config.yaml şablonunu oluştur (ayarlar için)
-gsbwifi-alive config set              # TC/şifreyi sorar ve config_dir/.env'ye kaydeder
-gsbwifi-alive config show             # ayar durumunu gösterir (sırlar maskeli)
-gsbwifi-alive run                 # sürekli çalış (ön planda)
-gsbwifi-alive once                # tek kontrol, gerekirse giriş
+gsbwifi-alive settings init           # config.yaml şablonunu oluştur (ayarlar için)
+gsbwifi-alive settings set            # TC/şifreyi sorar ve config_dir/.env'ye kaydeder
+gsbwifi-alive settings                # ayarları gösterir (sırlar maskeli)
+gsbwifi-alive run                     # sürekli çalış (ön planda)
+gsbwifi-alive once                    # tek kontrol, gerekirse giriş
+
+# Argümansız (çift tıklama / interaktif): ayarlı değilse kurulum sorar, sonra tek kontrol yapar
+```
+
+> İpucu: Argümansız çalıştırınca interaktif mod açılır; TC/şifre eksikse otomatik olarak `settings set` akışına yönlendirir. Windows'ta exe'ye çift tıklayınca açılan konsol pencere kapanmadan önce Enter bekler (çıktıyı görebilmeniz için).
+
+```bash
 gsbwifi-alive status              # son durum
 gsbwifi-alive status --json       # makine okunur durum
 gsbwifi-alive check               # canlı teşhis

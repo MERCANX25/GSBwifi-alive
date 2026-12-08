@@ -2,6 +2,7 @@
 package main
 
 import (
+	"bufio"
 	"context"
 	"encoding/json"
 	"errors"
@@ -27,7 +28,7 @@ import (
 )
 
 // version is overridden at release time via -ldflags "-X main.version=...".
-var version = "0.1.0"
+var version = "0.1.1"
 
 // Exit codes shared by the CLI and documented in README.
 const (
@@ -38,11 +39,17 @@ const (
 )
 
 func main() {
-	os.Exit(run(os.Args[1:], os.Stdout, os.Stderr))
+	code := run(os.Args[1:], os.Stdout, os.Stderr)
+	maybePauseBeforeExit(os.Args[1:], code)
+	os.Exit(code)
 }
 
 func run(args []string, stdout, stderr io.Writer) int {
 	if len(args) == 0 {
+		if isInteractiveTerminal() {
+			return cmdInteractiveLaunch(stdout, stderr)
+		}
+		// No args + no terminal (piped/CI/desktop without TTY): keep safe default.
 		printUsage(stdout)
 		return exitOK
 	}
@@ -153,7 +160,30 @@ func cmdRun(args []string, stdout, stderr io.Writer) int {
 	}
 	if err := cfg.Validate(); err != nil {
 		fmt.Fprintln(stderr, err)
-		return exitError
+		if missingCredentials(err) && isInteractiveTerminal() {
+			fmt.Fprintln(stderr)
+			fmt.Fprintln(stderr, "Kimlik bilgileri ayarlı değil; şimdi ayarlayalım.")
+			if code := cmdConfig([]string{"set"}, stdout, stderr); code != exitOK {
+				return code
+			}
+			cfg, err = config.Load(config.LoadOptions{ConfigFile: *configPath})
+			if err != nil {
+				fmt.Fprintln(stderr, err)
+				return exitError
+			}
+			if *logLevel != "" {
+				cfg.LogLevel = *logLevel
+			}
+			if err := cfg.Validate(); err != nil {
+				fmt.Fprintln(stderr, err)
+				return exitError
+			}
+		} else {
+			if missingCredentials(err) {
+				printCredentialHint(stderr, *configPath)
+			}
+			return exitError
+		}
 	}
 	if err := cfg.EnsureDirs(); err != nil {
 		fmt.Fprintln(stderr, err)
@@ -204,7 +234,23 @@ func cmdOnce(args []string, stdout, stderr io.Writer) int {
 	cfg, err := loadValidConfig(*configPath)
 	if err != nil {
 		fmt.Fprintln(stderr, err)
-		return exitError
+		if missingCredentials(err) && isInteractiveTerminal() && !*asJSON {
+			fmt.Fprintln(stderr)
+			fmt.Fprintln(stderr, "Kimlik bilgileri ayarlı değil; şimdi ayarlayalım.")
+			if code := cmdConfig([]string{"set"}, stdout, stderr); code != exitOK {
+				return code
+			}
+			cfg, err = loadValidConfig(*configPath)
+			if err != nil {
+				fmt.Fprintln(stderr, err)
+				return exitError
+			}
+		} else {
+			if missingCredentials(err) {
+				printCredentialHint(stderr, *configPath)
+			}
+			return exitError
+		}
 	}
 	if *logLevel != "" {
 		cfg.LogLevel = *logLevel
@@ -813,6 +859,106 @@ func flagExit(err error) int {
 	return exitError
 }
 
+func cmdInteractiveLaunch(stdout, stderr io.Writer) int {
+	fmt.Fprintln(stdout, "gsbwifi-alive "+version)
+	fmt.Fprintln(stdout)
+
+	paths, err := resolvePaths("")
+	if err != nil {
+		fmt.Fprintln(stderr, err)
+		return exitError
+	}
+	cfg, loadErr := config.Load(config.LoadOptions{})
+	if loadErr == nil {
+		if err := cfg.Validate(); err == nil {
+			fmt.Fprintf(stdout, "Ayarlar hazır: %s\n", paths.EnvFile)
+			fmt.Fprintln(stdout, "Tek kontrol çalıştırılıyor... (sürekli çalışma için: gsbwifi-alive run)")
+			fmt.Fprintln(stdout)
+			return cmdOnce(nil, stdout, stderr)
+		}
+		if missingCredentials(loadErr) || missingCredentials(cfg.Validate()) {
+			fmt.Fprintln(stdout, "İlk kurulum: TC Kimlik No ve şifre gerekli.")
+			fmt.Fprintf(stdout, "Ayar dosyası: %s\n\n", paths.EnvFile)
+			if code := cmdConfig([]string{"set"}, stdout, stderr); code != exitOK {
+				return code
+			}
+			fmt.Fprintln(stdout)
+			fmt.Fprintln(stdout, "Kurulum tamam. Tek kontrol çalıştırılıyor...")
+			fmt.Fprintln(stdout, "Sürekli çalışma için: gsbwifi-alive run")
+			fmt.Fprintln(stdout)
+			return cmdOnce(nil, stdout, stderr)
+		}
+		fmt.Fprintln(stderr, loadErr)
+		printCredentialHint(stderr, "")
+		return exitError
+	}
+
+	// Config exists but couldn't be loaded (parse error etc.) - show it.
+	fmt.Fprintln(stderr, loadErr)
+	return exitError
+}
+
+func missingCredentials(err error) bool {
+	if err == nil {
+		return false
+	}
+	msg := err.Error()
+	return strings.Contains(msg, "GSBWIFI_TC_KIMLIK") || strings.Contains(msg, "GSBWIFI_SIFRE")
+}
+
+func printCredentialHint(w io.Writer, configPath string) {
+	if configPath != "" {
+		// explicit config; hint still useful
+	}
+	fmt.Fprintln(w, "İpucu: kimlik bilgilerini ayarlamak için: gsbwifi-alive settings set")
+}
+
+func isInteractiveTerminal() bool {
+	return stdinIsTerminal() && stdoutIsTerminal()
+}
+
+func stdoutIsTerminal() bool {
+	fi, err := os.Stdout.Stat()
+	if err != nil {
+		return false
+	}
+	return (fi.Mode() & os.ModeCharDevice) != 0
+}
+
+func maybePauseBeforeExit(args []string, code int) {
+	// No-args launch: keep a console window open when it would otherwise vanish.
+	// - Windows: pause when this process is the only one attached to its console
+	//   (typical Explorer double-click). Safe no-op in real terminals.
+	// - Other OS: no reliable generic detector; terminals exit normally.
+	if len(args) != 0 {
+		return
+	}
+	if !shouldPauseOnExit() {
+		return
+	}
+	fmt.Fprintln(os.Stderr)
+	fmt.Fprint(os.Stderr, "Kapatmak için Enter'a basın...")
+	_, _ = bufio.NewReader(os.Stdin).ReadString('\n')
+	_ = code
+}
+
+// shouldPauseOnExit returns true when the process was likely started by a
+// desktop double-click (no args) and exiting would immediately close the
+// visible console window. On Windows this detects a console owned only by
+// this process. On other platforms we only pause when attached to an
+// interactive terminal.
+func shouldPauseOnExit() bool {
+	if !stdinIsTerminal() {
+		return false
+	}
+	if runtime.GOOS == "windows" {
+		// Double-click from Explorer usually leaves only this process attached
+		// to the console. Pause so the window doesn't close immediately.
+		return launchedFromExplorer()
+	}
+	// Linux/macOS: terminals should exit normally.
+	return false
+}
 func printUsage(w io.Writer) {
 	fmt.Fprintf(w, `gsbwifi-alive %s — GSBWIFI captive portal oturum koruyucu
 
@@ -846,8 +992,8 @@ Eski Python bayrakları (alias): --daemon/-d, --once/-o, --status/-s,
 --logout/-l, --config/-c, --version/-V
 
 Örnekler:
-  gsbwifi-alive config set                 # TC/şifreyi sorar ve kaydeder
-  gsbwifi-alive config show                 # ayar durumunu gösterir (maskeli)
+  gsbwifi-alive settings set            # TC/şifreyi sorar ve kaydeder
+  gsbwifi-alive settings                # ayar durumunu gösterir (maskeli)
   gsbwifi-alive once
   gsbwifi-alive run --config ~/.config/gsbwifi-alive/config.yaml
   gsbwifi-alive status --json
