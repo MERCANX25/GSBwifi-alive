@@ -115,6 +115,10 @@ func maskAttrs(attrs []slog.Attr) []slog.Attr {
 }
 
 func maskAttr(attr slog.Attr) slog.Attr {
+	if isSensitiveKey(attr.Key) {
+		attr.Value = slog.StringValue("***")
+		return attr
+	}
 	attr.Value = attr.Value.Resolve()
 	switch attr.Value.Kind() {
 	case slog.KindString:
@@ -124,4 +128,18 @@ func maskAttr(attr slog.Attr) slog.Attr {
 		attr.Value = slog.GroupValue(maskAttrs(group)...)
 	}
 	return attr
+}
+
+func isSensitiveKey(key string) bool {
+	k := strings.ToLower(strings.TrimSpace(key))
+	for _, marker := range []string{
+		"password", "passwd", "sifre", "şifre", "secret", "token",
+		"authorization", "auth-header", "api-key", "api_key", "apikey",
+		"cookie", "jsessionid", "sessionid", "private-key", "private_key",
+	} {
+		if strings.Contains(k, marker) {
+			return true
+		}
+	}
+	return false
 }
