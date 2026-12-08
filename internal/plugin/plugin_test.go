@@ -1,0 +1,123 @@
+package plugin
+
+import (
+	"encoding/json"
+	"errors"
+	"os"
+	"runtime"
+	"testing"
+)
+
+func TestPathsJSONSchema(t *testing.T) {
+	value := Paths{
+		ConfigDir:  "/c",
+		LogDir:     "/l",
+		StateDir:   "/s",
+		ConfigFile: "/c/config.yaml",
+		EnvFile:    "/c/.env",
+	}
+	data, err := json.Marshal(value)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var decoded map[string]any
+	if err := json.Unmarshal(data, &decoded); err != nil {
+		t.Fatal(err)
+	}
+	for _, key := range []string{"config_dir", "log_dir", "state_dir", "config_file", "env_file"} {
+		if _, ok := decoded[key]; !ok {
+			t.Fatalf("missing key %s in %s", key, data)
+		}
+	}
+}
+
+func TestStatusJSONSchema(t *testing.T) {
+	status := NewStatus("0.1.0")
+	status.Running = true
+	status.State = StateConnected
+	status.LastCheckAt = "2026-12-08T02:15:00+03:00"
+	status.Details.CurrentSSID = "GSBWIFI"
+	status.Details.InternetOnline = true
+
+	data, err := json.Marshal(status)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var decoded map[string]any
+	if err := json.Unmarshal(data, &decoded); err != nil {
+		t.Fatal(err)
+	}
+	for _, key := range []string{"schema_version", "version", "running", "state", "last_check_at", "last_error", "details"} {
+		if _, ok := decoded[key]; !ok {
+			t.Fatalf("missing key %s in %s", key, data)
+		}
+	}
+	details, ok := decoded["details"].(map[string]any)
+	if !ok {
+		t.Fatalf("details is not an object: %s", data)
+	}
+	for _, key := range []string{"os", "arch", "pid", "current_ssid", "target_ssid", "on_target_network", "internet_online", "last_login_at"} {
+		if _, ok := details[key]; !ok {
+			t.Fatalf("missing details.%s in %s", key, data)
+		}
+	}
+	if decoded["schema_version"].(float64) != 1 {
+		t.Fatalf("unexpected schema version: %v", decoded["schema_version"])
+	}
+}
+
+func TestWriteReadStatusRoundTrip(t *testing.T) {
+	dir := t.TempDir()
+	status := NewStatus("0.1.0")
+	status.Running = true
+	status.State = StateLoginInProgress
+	status.LastError = "timeout"
+	status.Details.TargetSSID = "GSBWIFI"
+
+	if err := WriteStatus(dir, status); err != nil {
+		t.Fatal(err)
+	}
+	loaded, err := ReadStatus(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if loaded.State != StateLoginInProgress || loaded.LastError != "timeout" || loaded.Details.TargetSSID != "GSBWIFI" {
+		t.Fatalf("unexpected round trip: %+v", loaded)
+	}
+
+	if runtime.GOOS != "windows" {
+		info, err := os.Stat(StatusPath(dir))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if info.Mode().Perm() != 0o600 {
+			t.Fatalf("status file must be 0600, got %04o", info.Mode().Perm())
+		}
+	}
+}
+
+func TestReadStatusMissing(t *testing.T) {
+	if _, err := ReadStatus(t.TempDir()); !errors.Is(err, ErrNoState) {
+		t.Fatalf("expected ErrNoState, got %v", err)
+	}
+}
+
+func TestEffectiveRunning(t *testing.T) {
+	status := NewStatus("0.1.0")
+	status.Running = true
+	status.Details.PID = os.Getpid()
+	if !status.EffectiveRunning() {
+		t.Fatal("current process must be alive")
+	}
+
+	status.Running = false
+	if status.EffectiveRunning() {
+		t.Fatal("running=false must win")
+	}
+
+	status.Running = true
+	status.Details.PID = 1 << 30
+	if status.EffectiveRunning() {
+		t.Fatal("bogus pid must not be alive")
+	}
+}

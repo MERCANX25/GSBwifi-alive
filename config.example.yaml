@@ -1,0 +1,23 @@
+# gsbwifi-alive örnek yapılandırması.
+#
+# Bu dosyayı config dizinine `config.yaml` adıyla kopyalayın. Değerler
+# isteğe bağlıdır; boş bırakılan alanlar aşağıdaki varsayılanları kullanır.
+#
+# Öncelik: GSBWIFI_* ortam değişkenleri > config_dir/.env > bu dosya.
+
+# İsteğe bağlı SSID filtresi. Boşsa SSID filtresi uygulanmaz ve portal tespiti
+# yalnızca 302 Location host eşleşmesine dayanır (Windows/macOS konum izni
+# kısıtlarından etkilenmez). Doldurulursa yalnızca bu SSID'de giriş denenir.
+target_ssid: ""
+
+# Kontrol aralığı (saniye, en az 5).
+check_interval: 60
+
+portal:
+  # Giriş yalnızca HTTPS üzerinden yapılır; TLS doğrulaması kapatılamaz.
+  login_url: "https://wifi.gsb.gov.tr/j_spring_security_check"
+  logout_url: "https://wifi.gsb.gov.tr/logout"
+  test_url: "http://connectivitycheck.gstatic.com/generate_204"
+  username_field: "j_username"
+  password_field: "j_password"
+  success_text: "giriş başarılı"

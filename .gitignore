@@ -1,0 +1,25 @@
+# Secrets and local configuration — never commit these.
+.env
+.env.*
+!.env.example
+config.yaml
+state.json
+
+# Build artifacts
+/gsbwifi-alive
+/gsbwifi-alive.exe
+/dist/
+*.test
+*.out
+
+# Logs and support bundles
+*.log
+*.log.*
+gsbwifi-alive-support-*.zip
+
+# OS noise
+.DS_Store
+Thumbs.db
+
+# Local scratch
+_BRIEF.md

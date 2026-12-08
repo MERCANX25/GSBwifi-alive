@@ -1,0 +1,71 @@
+#!/usr/bin/env bash
+# gsbwifi-alive pre-commit guard.
+#
+# Blocks staged secrets, personal absolute paths, credentials and any
+# checksum-valid T.C. Kimlik No. Enable with:
+#   git config core.hooksPath .githooks
+set -euo pipefail
+
+fail=0
+tmp="$(mktemp)"
+trap 'rm -f "$tmp"' EXIT
+
+# 1) Forbidden files -----------------------------------------------------------
+while IFS= read -r path; do
+	[ -z "$path" ] && continue
+	case "$path" in
+	.env.example | */.env.example)
+		continue
+		;;
+	.env | */.env | .env.* | *.env | *.log | *.log.* | state.json | */state.json | dist/*)
+		printf 'pre-commit: yasakli dosya stage edilmis: %s\n' "$path" >&2
+		fail=1
+		;;
+	esac
+done < <(git diff --cached --name-only --diff-filter=ACM)
+
+# 2) Collect added lines as "<file>\t<content>" -------------------------------
+git diff --cached --unified=0 --no-color --diff-filter=ACM -- . \
+	':(exclude).githooks/pre-commit' |
+	awk '
+		/^\+\+\+ b\// { file = substr($0, 7); next }
+		/^\+/ && !/^\+\+\+/ { print file "\t" substr($0, 2) }
+	' >"$tmp"
+
+if [ -s "$tmp" ]; then
+	# 3) Tokens, private keys and session cookies ------------------------------
+	if grep -nE -- '-----BEGIN [A-Z ]*PRIVATE KEY-----|gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|AKIA[0-9A-Z]{16}|xox[abprs]-[A-Za-z0-9-]{10,}|JSESSIONID=[A-Za-z0-9]{8,}|Authorization:[[:space:]]*Bearer[[:space:]]+[A-Za-z0-9._-]{10,}' "$tmp" >&2; then
+		printf 'pre-commit: olasi gizli anahtar/token bulundu (yukaridaki satirlar).\n' >&2
+		fail=1
+	fi
+
+	# 4) Personal absolute paths ----------------------------------------------
+	if grep -nE -- '(/home/|/Users/)[A-Za-z0-9._-]+|[A-Za-z]:\\Users\\[A-Za-z0-9._-]+' "$tmp" >&2; then
+		printf 'pre-commit: kisisel mutlak yol bulundu; ~ veya degisken kullanin.\n' >&2
+		fail=1
+	fi
+
+	# 5) Checksum-valid T.C. Kimlik No ----------------------------------------
+	while IFS= read -r tc; do
+		TC="$tc" awk 'BEGIN {
+			s = ENVIRON["TC"]
+			if (length(s) != 11 || substr(s, 1, 1) == "0") exit 1
+			odd = 0; even = 0
+			for (i = 1; i <= 9; i++) {
+				d = substr(s, i, 1) + 0
+				if (i % 2 == 1) odd += d; else even += d
+			}
+			if (((odd * 7 - even) % 10 + 10) % 10 != substr(s, 10, 1) + 0) exit 1
+			sum = 0
+			for (i = 1; i <= 10; i++) sum += substr(s, i, 1) + 0
+			exit (sum % 10 == substr(s, 11, 1) + 0) ? 0 : 1
+		}' </dev/null || continue
+		printf 'pre-commit: checksum gecerli T.C. Kimlik No bulundu: %s\n' "$tc" >&2
+		fail=1
+	done < <(cut -f2- "$tmp" | grep -oE '[0-9]{11}' | sort -u || true)
+fi
+
+if [ "$fail" -ne 0 ]; then
+	printf 'pre-commit: commit reddedildi. Sorunlari duzeltip tekrar deneyin.\n' >&2
+	exit 1
+fi

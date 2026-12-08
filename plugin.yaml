@@ -1,0 +1,74 @@
+# Bu eklenti tek başına çalışabildiği gibi NerveDispatch eklenti sistemiyle de uyumludur.
+schema_version: 1
+id: gsbwifi-alive
+name: GSBWIFI Alive
+version: 0.1.0
+description: "GSBWIFI captive portal otomatik giriş ve oturum koruma aracı"
+platforms: [linux] # Gerçek cihaz testleri tamamlandıkça windows, darwin eklenir
+
+run:
+  linux: ["./gsbwifi-alive", "run"]
+
+status_cmd: ["./gsbwifi-alive", "status", "--json"]
+paths_cmd: ["./gsbwifi-alive", "paths", "--json"]
+
+config_schema:
+  GSBWIFI_TC_KIMLIK:
+    type: string
+    secret: true
+    required: true
+    label: "T.C. Kimlik No"
+  GSBWIFI_SIFRE:
+    type: string
+    secret: true
+    required: true
+    label: "GSBWIFI Şifre"
+  target_ssid:
+    type: string
+    default: ""
+    label: "Hedef Wi-Fi SSID (İsteğe Bağlı Filtre)"
+  check_interval:
+    type: integer
+    default: 60
+    min: 5
+    label: "Kontrol Aralığı (sn)"
+  login_url:
+    type: string
+    default: "https://wifi.gsb.gov.tr/j_spring_security_check"
+    label: "Portal Giriş URL"
+  logout_url:
+    type: string
+    default: "https://wifi.gsb.gov.tr/logout"
+    label: "Portal Çıkış URL"
+  test_url:
+    type: string
+    default: "http://connectivitycheck.gstatic.com/generate_204"
+    label: "Bağlantı Test URL"
+  username_field:
+    type: string
+    default: "j_username"
+    label: "Kullanıcı Adı Form Alanı"
+  password_field:
+    type: string
+    default: "j_password"
+    label: "Şifre Form Alanı"
+  success_text:
+    type: string
+    default: "giriş başarılı"
+    label: "Başarı Yanıt Metni"
+
+actions:
+  - id: login-now
+    label: "Şimdi Kontrol Et ve Giriş Yap"
+    cmd: ["./gsbwifi-alive", "once"]
+  - id: logout
+    label: "Oturumu Kapat (Test)"
+    cmd: ["./gsbwifi-alive", "logout"]
+  - id: export-logs
+    label: "Destek Log Paketi Oluştur"
+    cmd: ["./gsbwifi-alive", "logs", "--export", "--redact-level", "standard"]
+
+integrations:
+  nervedispatch:
+    compatible: true
+    min_version: "0.1.0"
