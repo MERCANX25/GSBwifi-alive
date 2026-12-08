@@ -1,6 +1,20 @@
 # gsbwifi-alive
 
-GSBWIFI captive portalı için otomatik oturum açma ve oturum canlı tutma (*keep-alive*) aracı.
+|              |                                                                                 |
+| ------------ | ------------------------------------------------------------------------------- |
+| **Author**   | [Mefamex](https://github.com/Mefamex)                                           |
+| **Website**  | [https://www.mefamex.com/](https://www.mefamex.com/)                            |
+| **License**  | MIT                                                                             |
+| **Created**  | 2026-12-08                                                                      |
+| **Updated**  | 2026-12-09                                                                      |
+| **Stack**    | Go 1.24, standard library + `gopkg.in/yaml.v3`, `CGO_ENABLED=0`                |
+| **Platform** | Linux, macOS, Windows                                                           |
+| **Status**   | Active Development                                                              |
+| **Template** | [mfmx-project-conventions](https://github.com/Mefamex/mfmx-project-conventions) |
+
+GSBWIFI captive portalı için otomatik oturum açma ve oturum canlı tutma (*keep-alive*) aracı. Portal girişini dener, bağlantıyı sürekli kontrol eder, ayarları kolayca yönetir ve `wifiSentinel` / `NerveDispatch` için güvenli JSON durum sözleşmesi sunar; tek statik binary olarak çalışır.
+
+> **Starting a session (developer or AI agent):** All working documents live under [`docs/`](./docs/). Read [`docs/TODO.md`](./docs/TODO.md), [`docs/NOTES.md`](./docs/NOTES.md), and [`docs/STRUCTURE.md`](./docs/STRUCTURE.md) in order. Rules live under `docs/standards/` in the linked conventions repository; no private local notes are required.
 
 `python-GSBwifi-alive` projesinin Python / `uv` / `.venv` bağımlılığı olmadan, tek çalıştırılabilir binary (`CGO_ENABLED=0`) olarak Go ile yazılmış yeni nesil sürümüdür.
 
@@ -25,6 +39,18 @@ GSBWIFI captive portalı için otomatik oturum açma ve oturum canlı tutma (*ke
 5. **Ortam proxy'leri yok sayılır:** Portal trafiği sistem proxy ayarlarıyla başka bir yere yönlendirilemez.
 
 Ek olarak süreç `sudo` / `pkexec` gerektirmez; tüm ağ erişimi kullanıcı düzeyindedir.
+
+## Çift tıklayarak çalıştırma
+
+Proje dizinine `scripts/build.sh` ile `dist/` buildleri alınabilir; hazır release paketlerinde platform başlatıcıları binary ile aynı klasördedir. Terminal açmak veya kapanan konsolu okumak için:
+
+| Platform | Ne çift tıklanır? | Ne olur? |
+| :--- | :--- | :--- |
+| **Windows** | `gsbwifi-alive.exe` veya `gsbwifi-alive.cmd` | Konsol açılır; eksik TC/şifre istenir, kurulum sonrası kontrol çalışır; kapatmadan önce Enter / `pause` bekler. `.cmd`, paket klasöründen çalıştırılabilir. |
+| **macOS** | `gsbwifi-alive.command` | Finder Terminal'i açar; eksik ayarlarda kurulum sorar; sonunda Enter bekler. İmzasız dosyada Gatekeeper kısıtı için aşağıdaki notlara bakın. |
+| **Linux** | `gsbwifi-alive.desktop` veya `gsbwifi-alive-launcher.sh` | `.desktop` `Terminal=true` ile terminalde açar; shell launcher çalıştırılabilir olmalı (`chmod +x`); sonunda Enter bekler. Dosya yöneticilerinin `.desktop` güven sorusu sorabildiğini unutmayın. |
+
+Argümansız çalıştırmada kimlikler `.env`/`GSBWIFI_*` ile ayarlıysa tek kontrol yapar; ayarlı değilse interaktif `settings set` akışını başlatır. Non-interactive (servis/pipe/SSH otomasyonu) kullanımında otomatik soru sorulmaz; önce `gsbwifi-alive settings set`, sonra `run`/`once` çalıştırın. Sürekli çalıştırmak için launcher yerine servis kurulumu tercih edin.
 
 ## Kurulum
 
@@ -61,25 +87,60 @@ make test
 | state | `~/.local/state/gsbwifi-alive` (veya `$XDG_STATE_HOME`) | `~/Library/Application Support/gsbwifi-alive` | `%LOCALAPPDATA%\gsbwifi-alive` |
 | log | `<state>/logs` | `~/Library/Logs/gsbwifi-alive` | `%LOCALAPPDATA%\gsbwifi-alive\logs` |
 
-### Kimlik bilgileri (`.env`)
+### Kimlik bilgileri ve ayarlar
 
-En kolay yol (önerilen): binary ile kaydedin (dosya otomatik `0600` oluşturulur):
+En kolay yol (önerilen): `settings` / `config` ile kaydedin (dosya otomatik `0600` oluşturulur; var olan ilgili satırlar güncellenir, diğer `.env` satırları korunur):
 
 ```bash
-gsbwifi-alive config set
-# istenirse:
-# gsbwifi-alive config set --tc 12345678901 --password 'sifre'
-# gsbwifi-alive config show
+gsbwifi-alive settings set                 # TC/şifreyi sorar
+gsbwifi-alive settings                     # ayarları maskeli gösterir
+gsbwifi-alive settings show                # aynı durum kontrolü
+gsbwifi-alive settings path                # config.yaml / .env / config_dir
+gsbwifi-alive settings init                # config.yaml şablonu oluşturur
 ```
+
+**Sık senaryolar:**
+
+```bash
+# Bir kez kimlik ayarla; sonra çalıştır
+gsbwifi-alive settings set
+gsbwifi-alive once
+
+# Kimliği flag'lerle ver (shell history'ye düşebilir; isteğe bağlı)
+gsbwifi-alive settings set --tc <11-haneli-tc> --password 'sifre'
+gsbwifi-alive settings set --tc-kimlik <11-haneli-tc> --sifre 'sifre'
+
+# Şifreyi terminal echo/argv ile vermemek için stdin kullan
+printf 'sifre
+' | gsbwifi-alive settings set --tc <11-haneli-tc> --password-stdin
+
+# Sadece değiştirmek istediğinizi verin; kayıtlı diğer kimlik varsa korunur
+gsbwifi-alive settings set --password 'yeni-sifre'
+gsbwifi-alive settings set --tc <11-haneli-tc>
+
+# Özel config konumu; .env bu dosyanın klasöründeki .env'dir
+gsbwifi-alive settings set --config /özel/yol/config.yaml
+
+# Ortam değişkenleriyle geçici/servis kullanımı
+GSBWIFI_TC_KIMLIK=<11-haneli-tc> GSBWIFI_SIFRE='sifre' gsbwifi-alive once
+
+# Ayar şablonunu oluştur/düzenle; mevcut dosya korunur
+gsbwifi-alive settings init
+# varsa üzerine yazmak için: gsbwifi-alive settings init --force
+```
+
+Sırlar çıktıda maskelenir. `settings set` yalnızca config dizinindeki `.env` veya `--config` ile verilen dosyanın klasöründeki `.env` dosyasına yazar; çalışma dizinindeki `.env` asla okunmaz/yazılmaz. `GSBWIFI_*` ortam değişkenleri dosya değerlerini ezer.
+
+`config` komutu `settings` için kalıcı takma addır. `settings` argümansız kullanım `show` gösterir.
 
 ### Ayar dosyası (`config.yaml`)
 
 TC/şifre dışındaki ayarları (kontrol aralığı, log seviyesi vb.) dosyadan yönetmek için:
 
 ```bash
-gsbwifi-alive config init    # config dizinine config.yaml şablonu oluşturur
+gsbwifi-alive settings init    # config dizinine config.yaml şablonu oluşturur
 # sonra dosyayı düzenleyin (check_interval, log_level, target_ssid, portal...)
-gsbwifi-alive config show    # etkin ayarları gösterir
+gsbwifi-alive settings show    # etkin ayarları gösterir
 ```
 
 Elle ayarlamak isterseniz şablonu kopyalayın:
@@ -96,7 +157,7 @@ chmod 600 ~/.config/gsbwifi-alive/.env
 Windows'ta dosya izinlerini yalnızca geçerli kullanıcıya kısıtlayın:
 
 ```bat
-icacls "%APPDATA%\gsbwifi-alive\.env" /inheritance:r /grant:r "%USERNAME%:R"
+icacls "%APPDATA%\gsbwifi-alive\.env" /inheritance:r /grant:r "%USERNAME%:R,W"
 ```
 
 **Katı kural:** `.env` yalnızca config dizininden okunur. Çalışma dizinindeki (repo kökü gibi) `.env` **asla** okunmaz; böylece yanlışlıkla commit edilmesi veya başka bir sürecin kimlikleri kapması engellenir.
@@ -295,6 +356,22 @@ gsbwifi-alive logs --export --redact-level standard
 - **Konum izni:** Windows 11 (24H2+) ve macOS 14+ konum izni olmadan SSID okumaz. Varsayılan `302 Location` host eşleşmesi SSID gerektirmediği için uygulama ek izin olmadan çalışır. `target_ssid` filtresi kullanırsanız bu platformlarda konum izni gerekebilir; SSID `<redacted>` dönerse istemci bunu `location permission` olarak raporlar ve giriş denemez.
 - **Rastgele MAC:** Portal ağlarında rastgele MAC (randomized MAC) özelliğini kapatın; MAC değişimi aktif portal oturumunu düşürür.
 - **`windows` ve `darwin`:** `plugin.yaml` içindeki `platforms` listesi yalnızca uçtan uca test edilmiş `GOOS` adlarını içerir (şu an `[linux]`). Diğer platformlar için binary üretilir; saha testleri tamamlandıkça listeye eklenir.
+
+## Proje dizini
+
+Full map: [`docs/STRUCTURE.md`](./docs/STRUCTURE.md). Root-level:
+
+- [`cmd/`](./cmd/) — minimal CLI entrypoints; `cmd/gsbwifi-alive/main.go` calls `internal/cli`.
+- [`internal/`](./internal/) — application packages: `cli`, `config`, `daemon`, `logx`, `netinfo`, `plugin`, `portal`.
+- [`launchers/`](./launchers/) — Windows/macOS/Linux double-click launcher templates.
+- [`scripts/`](./scripts/) — reproducible build + packaging tools; `scripts/build.sh`.
+- [`docs/`](./docs/) — tasks, notes, structure; `TODO`, `TODO.DONE`, `NOTES`, `STRUCTURE`.
+- [`config.example.yaml`](./config.example.yaml) — tracked config template; real `config.yaml` stays local.
+- [`.env.example`](./.env.example) — tracked credential template; real `.env` stays local.
+- [`plugin.yaml`](./plugin.yaml) — NerveDispatch plugin manifest.
+- [`Makefile`](./Makefile) — build/test/lint + dist convenience.
+- [`dist/`](./dist/) — generated release artifacts (not tracked).
+- [`plan.md`](./plan.md) — original design/acceptance plan.
 
 ## Geliştirme
 
