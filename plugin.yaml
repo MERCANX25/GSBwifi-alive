@@ -2,12 +2,14 @@
 schema_version: 1
 id: gsbwifi-alive
 name: GSBWIFI Alive
-version: 0.1.0
+version: 0.1.1
 description: "GSBWIFI captive portal otomatik giriş ve oturum koruma aracı"
-platforms: [linux] # Gerçek cihaz testleri tamamlandıkça windows, darwin eklenir
+platforms: [linux, windows, darwin]
 
 run:
   linux: ["./gsbwifi-alive", "run"]
+  windows: [".\\gsbwifi-alive.exe", "run"]
+  darwin: ["./gsbwifi-alive", "run"]
 
 status_cmd: ["./gsbwifi-alive", "status", "--json"]
 paths_cmd: ["./gsbwifi-alive", "paths", "--json"]

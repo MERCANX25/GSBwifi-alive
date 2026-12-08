@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=GSBWIFI Alive
+Comment=Keep GSBWIFI captive-portal session alive
+Exec=/bin/sh -c "D=\"\$(dirname \"\$1\")\"; exec \"\$D/gsbwifi-alive-launcher.sh\"" sh %k
+Terminal=true
+Categories=Network;
+StartupNotify=true

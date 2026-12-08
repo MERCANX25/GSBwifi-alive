@@ -1,0 +1,88 @@
+# =============================================================================
+# [Project Name] — .gitattributes template
+#
+# Cross-platform line endings (EOL), binary file protection, and merge=union
+# for append-only logs.
+#
+# Template: https://github.com/Mefamex/mfmx-project-conventions — latest version and other templates live there.
+# =============================================================================
+
+# --- 1. Baseline ---
+# Deterministic LF in index and working tree (Linux CI, Docker, shell safety).
+# Windows-native files are explicitly overridden to CRLF below.
+* text=auto eol=lf
+
+# Git and editor metadata
+.gitattributes text eol=lf
+.gitignore     text eol=lf
+.editorconfig  text eol=lf
+
+# --- 2. Strict LF (CRLF breaks these files) ---
+Makefile       text eol=lf
+makefile       text eol=lf
+GNUmakefile    text eol=lf
+*.mk           text eol=lf
+justfile       text eol=lf
+*.just         text eol=lf
+
+*.sh           text eol=lf
+*.bash         text eol=lf
+*.zsh          text eol=lf
+.githooks/*    text eol=lf
+
+Dockerfile     text eol=lf
+*.dockerfile   text eol=lf
+*.service      text eol=lf
+*.timer        text eol=lf
+
+# --- 3. Strict CRLF (Windows-native files) ---
+*.bat          text eol=crlf
+*.cmd          text eol=crlf
+*.ps1          text eol=crlf
+*.sln          text eol=crlf
+*.vcxproj      text eol=crlf
+
+# --- 4. Binary files (disable EOL conversion, text diff, and merge) ---
+*.png          binary
+*.jpg          binary
+*.jpeg         binary
+*.gif          binary
+*.ico          binary
+*.webp         binary
+*.pdf          binary
+*.zip          binary
+*.gz           binary
+*.7z           binary
+*.tar          binary
+*.woff         binary
+*.woff2        binary
+*.ttf          binary
+*.otf          binary
+*.mp4          binary
+*.mp3          binary
+*.exe          binary
+*.dll          binary
+*.so           binary
+*.dylib        binary
+*.jar          binary
+*.pyc          binary
+
+# --- 5. EOL-sensitive text files (do not normalize) ---
+*.patch        -text
+*.diff         -text
+
+# --- 6. Parallel work (merge=union) ---
+# Reduces local merge/rebase conflicts on append-only Markdown logs.
+# 3 verified caveats:
+#   1) GitHub PR "Merge" button and merge queue DO NOT run merge=union; it only
+#      runs in local `git merge` / `git rebase`, and .gitattributes must already
+#      exist on the target branch.
+#   2) Does not guarantee reverse-chronological order or blank lines / `---`
+#      separators between blocks; always inspect the merged file afterward.
+#   3) Silently duplicates lines if both branches edit the same existing line.
+#      NEVER use merge=union on code, JSON, YAML, or lockfiles.
+docs/TODO.DONE.md merge=union
+
+# Uncomment only if CHANGELOG.md is edited manually; keep disabled when using
+# automated release tools (semantic-release, release-please, git-cliff):
+# CHANGELOG.md merge=union
