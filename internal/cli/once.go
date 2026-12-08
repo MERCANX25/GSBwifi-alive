@@ -1,0 +1,86 @@
+package cli
+
+import (
+	"context"
+	"fmt"
+	"io"
+	"os"
+	"os/signal"
+	"syscall"
+
+	"github.com/Mefamex/GSBwifi-alive/internal/daemon"
+	"github.com/Mefamex/GSBwifi-alive/internal/netinfo"
+	"github.com/Mefamex/GSBwifi-alive/internal/portal"
+)
+
+func cmdOnce(args []string, stdout, stderr io.Writer) int {
+	fs := newFlagSet("once", stderr)
+	configPath := addConfigFlag(fs)
+	logLevel := fs.String("log-level", "", "log level (debug, info, warn, error)")
+	asJSON := fs.Bool("json", false, "print JSON status")
+	if err := fs.Parse(args); err != nil {
+		return flagExit(err)
+	}
+
+	cfg, err := loadValidConfig(*configPath)
+	if err != nil {
+		if missingCredentials(err) && isInteractiveTerminal() && !*asJSON {
+			fmt.Fprintln(stderr)
+			fmt.Fprintln(stderr, "Kimlik bilgileri ayarlı değil; şimdi ayarlayalım.")
+			if code := cmdConfig([]string{"set"}, stdout, stderr); code != exitOK {
+				return code
+			}
+			cfg, err = loadValidConfig(*configPath)
+			if err != nil {
+				fmt.Fprintln(stderr, err)
+				return exitError
+			}
+		} else {
+			fmt.Fprintln(stderr, err)
+			if missingCredentials(err) {
+				printCredentialHint(stderr, *configPath)
+			}
+			return exitError
+		}
+	}
+	if err := applyLogLevel(cfg, *logLevel); err != nil {
+		fmt.Fprintln(stderr, err)
+		return exitError
+	}
+
+	logger, closeLog := openLoggerComponent(cfg, stderr, "once")
+	defer closeLog()
+	warnPermissions(cfg, logger)
+	logger.Info("once command starting")
+
+	portalClient, err := portal.New(portalConfig(cfg))
+	if err != nil {
+		logger.Error("portal client could not be created", "error", err)
+		return exitError
+	}
+	runner, err := daemon.New(daemon.Options{
+		Config:  cfg,
+		Portal:  portalClient,
+		SSID:    netinfo.Provider{},
+		Logger:  logger,
+		Version: version,
+	})
+	if err != nil {
+		logger.Error("daemon could not be created", "error", err)
+		return exitError
+	}
+
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	status := runner.Once(ctx)
+
+	if *asJSON {
+		if err := writeJSON(stdout, status); err != nil {
+			fmt.Fprintln(stderr, err)
+			return exitError
+		}
+	} else {
+		printStatus(stdout, status)
+	}
+	return statusExitCode(status)
+}

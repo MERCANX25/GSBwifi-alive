@@ -1,0 +1,98 @@
+package cli
+
+import (
+	"errors"
+	"fmt"
+	"io"
+	"runtime"
+
+	"github.com/Mefamex/GSBwifi-alive/internal/plugin"
+)
+
+func cmdStatus(args []string, stdout, stderr io.Writer) int {
+	fs := newFlagSet("status", stderr)
+	configPath := addConfigFlag(fs)
+	asJSON := fs.Bool("json", false, "print JSON status")
+	if err := fs.Parse(args); err != nil {
+		return flagExit(err)
+	}
+
+	paths, err := resolvePaths(*configPath)
+	if err != nil {
+		fmt.Fprintln(stderr, err)
+		return exitError
+	}
+
+	status, err := plugin.ReadStatus(paths.StateDir)
+	if err != nil {
+		if !errors.Is(err, plugin.ErrNoState) {
+			fmt.Fprintln(stderr, err)
+			return exitError
+		}
+		status = plugin.NewStatus(version)
+		status.Details.PID = 0
+	}
+	if status.SchemaVersion == 0 {
+		status.SchemaVersion = plugin.SchemaVersion
+	}
+	if status.Version == "" {
+		status.Version = version
+	}
+	if status.State == "" {
+		status.State = plugin.StateDisconnected
+	}
+	if status.Details.OS == "" {
+		status.Details.OS = runtime.GOOS
+	}
+	if status.Details.Arch == "" {
+		status.Details.Arch = runtime.GOARCH
+	}
+	status.Running = status.EffectiveRunning()
+
+	if *asJSON {
+		if err := writeJSON(stdout, status); err != nil {
+			fmt.Fprintln(stderr, err)
+			return exitError
+		}
+		return exitOK
+	}
+	printStatus(stdout, status)
+	return exitOK
+}
+
+func printStatus(w io.Writer, status plugin.Status) {
+	internet := "hayır"
+	if status.Details.InternetOnline {
+		internet = "evet"
+	}
+	running := "hayır"
+	if status.Running {
+		running = "evet"
+	}
+	target := status.Details.TargetSSID
+	if target == "" {
+		target = "(filtre yok)"
+	}
+	lastError := status.LastError
+	if lastError == "" {
+		lastError = "-"
+	}
+	fmt.Fprintf(w, "durum          %s\n", status.State)
+	fmt.Fprintf(w, "çalışıyor      %s (pid %d)\n", running, status.Details.PID)
+	fmt.Fprintf(w, "son kontrol    %s\n", orDash(status.LastCheckAt))
+	fmt.Fprintf(w, "ssid           %s (hedef: %s)\n", orDash(status.Details.CurrentSSID), target)
+	fmt.Fprintf(w, "internet       %s\n", internet)
+	fmt.Fprintf(w, "son giriş      %s\n", orDash(status.Details.LastLoginAt))
+	fmt.Fprintf(w, "son hata       %s\n", lastError)
+}
+
+func statusExitCode(status plugin.Status) int {
+	switch status.State {
+	case plugin.StateConnected:
+		return exitOK
+	case plugin.StateCaptchaRequired, plugin.StateLoginFailed:
+		return exitLoginFail
+	default:
+		return exitDisconnect
+	}
+}
