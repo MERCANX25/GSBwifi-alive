@@ -75,6 +75,11 @@ func (p *prompter) secretConfirmed(label, repeatLabel string) (string, error) {
 	return "", errors.New("şifreler üç denemede de eşleşmedi")
 }
 
+// promptLine reads one line from the process terminal.
+func promptLine(label string) (string, error) {
+	return newPrompter(os.Stdin, os.Stdout).line(label)
+}
+
 // promptSecret reads one hidden line from the process terminal. It exists for
 // callers that do not need a custom reader (tests and embedding).
 func promptSecret(label string) (string, error) {
