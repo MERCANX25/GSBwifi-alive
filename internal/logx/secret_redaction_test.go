@@ -19,7 +19,7 @@ func TestSensitiveAttributesAreRedacted(t *testing.T) {
 		"token",
 	}
 	var buf bytes.Buffer
-	logger, closeFn, err := Setup(SetupOptions{Stderr: &buf, Version: "test"})
+	logger, closeFn, err := Setup(SetupOptions{Stderr: &buf, Version: "test", Verbose: true})
 	if err != nil {
 		t.Fatal(err)
 	}

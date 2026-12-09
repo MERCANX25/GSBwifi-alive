@@ -28,6 +28,8 @@ func Main(appVersion string, args []string, stdout, stderr io.Writer) int {
 }
 
 func run(args []string, stdout, stderr io.Writer) int {
+	verboseLogging = false
+	args = extractVerbose(args)
 	if len(args) == 0 {
 		if isInteractiveTerminal() {
 			return cmdInteractiveLaunch(stdout, stderr)
@@ -122,4 +124,17 @@ func runLegacy(args []string, stdout, stderr io.Writer) int {
 		// The Python client defaulted to a single check.
 		return cmdOnce(subArgs, stdout, stderr)
 	}
+}
+
+// extractVerbose removes -v/--verbose from args and enables console logging.
+func extractVerbose(args []string) []string {
+	out := make([]string, 0, len(args))
+	for _, arg := range args {
+		if arg == "-v" || arg == "--verbose" {
+			verboseLogging = true
+			continue
+		}
+		out = append(out, arg)
+	}
+	return out
 }

@@ -102,6 +102,7 @@ func cmdRun(args []string, stdout, stderr io.Writer) int {
 		)
 		return exitError
 	}
+	onCycle, onLoginStart := newRunProgress(stdout)
 	runner, err := daemon.New(daemon.Options{
 		Config:  cfg,
 		Portal:  portalClient,
@@ -111,6 +112,8 @@ func cmdRun(args []string, stdout, stderr io.Writer) int {
 		Reload: func() (*config.Config, error) {
 			return config.Load(config.LoadOptions{ConfigFile: *configPath})
 		},
+		OnCycle:      onCycle,
+		OnLoginStart: onLoginStart,
 	})
 	if err != nil {
 		logger.Error("daemon could not be created",

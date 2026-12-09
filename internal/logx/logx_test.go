@@ -58,7 +58,7 @@ func TestSecretFormatting(t *testing.T) {
 	}
 
 	var buf bytes.Buffer
-	logger, closeFn, err := Setup(SetupOptions{Version: "test", Stderr: &buf})
+	logger, closeFn, err := Setup(SetupOptions{Version: "test", Stderr: &buf, Verbose: true})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -138,9 +138,29 @@ func TestRotateWriter(t *testing.T) {
 	}
 }
 
-func TestSetupFormatsRFC3339AndMasks(t *testing.T) {
+func TestConsoleDefaultsToWarn(t *testing.T) {
 	var buf bytes.Buffer
 	logger, closeFn, err := Setup(SetupOptions{Version: "test", Stderr: &buf})
+	if err != nil {
+		t.Fatal(err)
+	}
+	logger.Info("hidden-info")
+	logger.Warn("shown-warn")
+	if err := closeFn(); err != nil {
+		t.Fatal(err)
+	}
+	output := buf.String()
+	if strings.Contains(output, "hidden-info") {
+		t.Fatalf("info must not reach the console by default: %s", output)
+	}
+	if !strings.Contains(output, "shown-warn") {
+		t.Fatalf("warn must reach the console: %s", output)
+	}
+}
+
+func TestSetupFormatsRFC3339AndMasks(t *testing.T) {
+	var buf bytes.Buffer
+	logger, closeFn, err := Setup(SetupOptions{Version: "test", Stderr: &buf, Verbose: true})
 	if err != nil {
 		t.Fatal(err)
 	}

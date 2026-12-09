@@ -9,9 +9,13 @@ import (
 	"github.com/Mefamex/GSBwifi-alive/internal/logx"
 )
 
+// openLogger is kept for callers that do not identify a component.
 func openLogger(cfg *config.Config, stderr io.Writer) (*slog.Logger, func() error) {
 	return openLoggerComponent(cfg, stderr, "")
 }
+
+// verboseLogging mirrors the file log level to the console for this run.
+var verboseLogging bool
 
 func openLoggerComponent(cfg *config.Config, stderr io.Writer, component string) (*slog.Logger, func() error) {
 	level := logx.ParseLevel(cfg.LogLevel)
@@ -21,6 +25,7 @@ func openLoggerComponent(cfg *config.Config, stderr io.Writer, component string)
 		Component: component,
 		Level:     level,
 		AddSource: level <= slog.LevelDebug,
+		Verbose:   verboseLogging,
 		Stderr:    stderr,
 	})
 	if err != nil {

@@ -1,6 +1,7 @@
 package logx
 
 import (
+	"context"
 	"io"
 	"log/slog"
 	"os"
@@ -25,6 +26,9 @@ type SetupOptions struct {
 	Level slog.Level
 	// AddSource includes source file/line for debug/error troubleshooting.
 	AddSource bool
+	// Verbose mirrors the file log level to the console. By default the console
+	// shows only warnings and errors; the file always uses Level.
+	Verbose bool
 	// Stderr receives a copy of every record. Nil means os.Stderr; use
 	// io.Discard to disable console output.
 	Stderr io.Writer
@@ -49,7 +53,7 @@ func Setup(opts SetupOptions) (*slog.Logger, func() error, error) {
 		stderr = os.Stderr
 	}
 
-	writers := []io.Writer{stderr}
+	writers := []io.Writer(nil)
 	closeFn := func() error { return nil }
 	var setupErr error
 
@@ -67,16 +71,35 @@ func Setup(opts SetupOptions) (*slog.Logger, func() error, error) {
 		}
 	}
 
-	handler := slog.NewTextHandler(io.MultiWriter(writers...), &slog.HandlerOptions{
-		Level:     level,
-		AddSource: opts.AddSource,
-		ReplaceAttr: func(_ []string, attr slog.Attr) slog.Attr {
-			if attr.Key == slog.TimeKey && attr.Value.Kind() == slog.KindTime {
-				return slog.String(slog.TimeKey, attr.Value.Time().Format(time.RFC3339))
-			}
-			return attr
-		},
-	})
+	replaceTime := func(_ []string, attr slog.Attr) slog.Attr {
+		if attr.Key == slog.TimeKey && attr.Value.Kind() == slog.KindTime {
+			return slog.String(slog.TimeKey, attr.Value.Time().Format(time.RFC3339))
+		}
+		return attr
+	}
+	fileOptions := &slog.HandlerOptions{
+		Level:       level,
+		AddSource:   opts.AddSource,
+		ReplaceAttr: replaceTime,
+	}
+	consoleLevel := slog.LevelWarn
+	if opts.Verbose || level <= slog.LevelDebug {
+		consoleLevel = level
+	}
+	consoleOptions := &slog.HandlerOptions{
+		Level:       consoleLevel,
+		AddSource:   opts.AddSource,
+		ReplaceAttr: replaceTime,
+	}
+
+	handlers := []slog.Handler{slog.NewTextHandler(stderr, consoleOptions)}
+	for _, writer := range writers {
+		handlers = append(handlers, slog.NewTextHandler(writer, fileOptions))
+	}
+	handler := handlers[0]
+	if len(handlers) > 1 {
+		handler = multiHandler(handlers)
+	}
 
 	attrs := []any{
 		slog.String("app", "gsbwifi-alive"),
@@ -109,4 +132,45 @@ func ParseLevel(value string) slog.Level {
 // NewDiscardLogger returns a logger that drops all output.
 func NewDiscardLogger() *slog.Logger {
 	return slog.New(slog.NewTextHandler(io.Discard, nil))
+}
+
+// multiHandler forwards every record to each child handler that accepts it.
+type multiHandler []slog.Handler
+
+func (m multiHandler) Enabled(ctx context.Context, level slog.Level) bool {
+	for _, handler := range m {
+		if handler.Enabled(ctx, level) {
+			return true
+		}
+	}
+	return false
+}
+
+func (m multiHandler) Handle(ctx context.Context, record slog.Record) error {
+	var firstErr error
+	for _, handler := range m {
+		if !handler.Enabled(ctx, record.Level) {
+			continue
+		}
+		if err := handler.Handle(ctx, record); err != nil && firstErr == nil {
+			firstErr = err
+		}
+	}
+	return firstErr
+}
+
+func (m multiHandler) WithAttrs(attrs []slog.Attr) slog.Handler {
+	out := make(multiHandler, len(m))
+	for i, handler := range m {
+		out[i] = handler.WithAttrs(attrs)
+	}
+	return out
+}
+
+func (m multiHandler) WithGroup(name string) slog.Handler {
+	out := make(multiHandler, len(m))
+	for i, handler := range m {
+		out[i] = handler.WithGroup(name)
+	}
+	return out
 }

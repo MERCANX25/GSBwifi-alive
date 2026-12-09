@@ -15,6 +15,9 @@ func applyLogLevel(cfg *config.Config, level string) error {
 	switch normalized {
 	case "debug", "info", "warn", "warning", "error":
 		cfg.LogLevel = normalized
+		if normalized == "debug" {
+			verboseLogging = true
+		}
 	default:
 		return fmt.Errorf("log_level must be one of debug, info, warn, error (got %q)", level)
 	}

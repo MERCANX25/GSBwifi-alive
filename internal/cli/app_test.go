@@ -3,6 +3,8 @@ package cli
 import (
 	"bytes"
 	"encoding/json"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -246,6 +248,54 @@ func TestLogsExportWithYesWritesBundle(t *testing.T) {
 	}
 	if _, err := os.Stat(out); err != nil {
 		t.Fatalf("support bundle missing: %v", err)
+	}
+}
+
+func TestOnceConsoleLoggingRequiresVerbose(t *testing.T) {
+	configHome, stateHome := isolateEnvironment(t)
+	_ = os.Unsetenv("GSBWIFI_TC_KIMLIK")
+	_ = os.Unsetenv("GSBWIFI_SIFRE")
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusNoContent)
+	}))
+	t.Cleanup(server.Close)
+
+	configDir := filepath.Join(configHome, "gsbwifi-alive")
+	if err := os.MkdirAll(configDir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	env := "GSBWIFI_TC_KIMLIK=" + validTestTC() + "\nGSBWIFI_SIFRE=secret\n"
+	if err := os.WriteFile(filepath.Join(configDir, ".env"), []byte(env), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	config := "portal:\n  test_url: " + server.URL + "\n"
+	if err := os.WriteFile(filepath.Join(configDir, "config.yaml"), []byte(config), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	var stdout, stderr bytes.Buffer
+	if code := run([]string{"once"}, &stdout, &stderr); code != exitOK {
+		t.Fatalf("once failed: %d %s", code, stderr.String())
+	}
+	if strings.Contains(stderr.String(), "level=INFO") {
+		t.Fatalf("INFO must stay off the console by default: %s", stderr.String())
+	}
+	logPath := filepath.Join(stateHome, "gsbwifi-alive", "logs", "gsbwifi-alive.log")
+	data, err := os.ReadFile(logPath)
+	if err != nil {
+		t.Fatalf("log file missing: %v", err)
+	}
+	if !strings.Contains(string(data), "level=INFO") {
+		t.Fatalf("log file must contain INFO: %s", data)
+	}
+
+	stdout.Reset()
+	stderr.Reset()
+	if code := run([]string{"once", "-v"}, &stdout, &stderr); code != exitOK {
+		t.Fatalf("once -v failed: %d %s", code, stderr.String())
+	}
+	if !strings.Contains(stderr.String(), "level=INFO") {
+		t.Fatalf("-v must mirror INFO to the console: %s", stderr.String())
 	}
 }
 

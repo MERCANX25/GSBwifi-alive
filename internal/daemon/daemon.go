@@ -48,6 +48,12 @@ type Options struct {
 	// SkipStateWrite keeps once/check runs from overwriting the state file of a
 	// live daemon.
 	SkipStateWrite bool
+	// OnCycle receives the final status of every cycle. The daemon never prints
+	// to the terminal itself.
+	OnCycle func(plugin.Status)
+	// OnLoginStart fires when a captive portal is found and a login is about to
+	// be attempted.
+	OnLoginStart func()
 }
 
 // Daemon owns the keep-alive loop and the runtime state file.
@@ -70,6 +76,8 @@ type Daemon struct {
 	rejectedLogged bool
 	captchaStreak  int
 	skipStateWrite bool
+	onCycle        func(plugin.Status)
+	onLoginStart   func()
 
 	mu     sync.Mutex
 	status plugin.Status
@@ -102,6 +110,8 @@ func New(opts Options) (*Daemon, error) {
 		reload:         opts.Reload,
 		status:         plugin.NewStatus(opts.Version),
 		skipStateWrite: opts.SkipStateWrite,
+		onCycle:        opts.OnCycle,
+		onLoginStart:   opts.OnLoginStart,
 	}
 	d.credentialKey = d.currentCredentialKey()
 	if d.cfg != nil {
@@ -208,6 +218,9 @@ func (d *Daemon) Run(ctx context.Context) error {
 
 	for {
 		status := d.Cycle(ctx)
+		if d.onCycle != nil {
+			d.onCycle(status)
+		}
 		delay := d.nextDelay(status.State)
 		multiplier := 1 << uint(min(d.failures, 4))
 		if status.State != plugin.StateLoginFailed && status.State != plugin.StateCaptchaRequired {
@@ -397,6 +410,9 @@ func (d *Daemon) Cycle(ctx context.Context) plugin.Status {
 			"location_host", urlHost(result.Location),
 		)
 		d.persist(status)
+		if d.onLoginStart != nil {
+			d.onLoginStart()
+		}
 
 		loginStarted := time.Now()
 		d.log.Info("portal login started",
