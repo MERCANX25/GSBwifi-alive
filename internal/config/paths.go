@@ -32,7 +32,7 @@ func resolvePaths(goos string, getenv func(string) string, userHome func() (stri
 	case "windows":
 		appData := getenv("APPDATA")
 		if appData == "" {
-			return Paths{}, fmt.Errorf("APPDATA is not set")
+			return Paths{}, fmt.Errorf("APPDATA ortam değişkeni tanımlı değil; Windows oturumunu normal kullanıcı olarak açın veya GSBWIFI_CONFIG ile bir config yolu verin")
 		}
 		localAppData := getenv("LOCALAPPDATA")
 		if localAppData == "" {
