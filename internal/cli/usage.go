@@ -18,7 +18,7 @@ Komutlar:
   logout     Portaldan çıkış yap (test)
   check      Canlı teşhis (--test-login, --test-logout, --json)
   paths      Platform standardı yolları göster (--json)
-  logs       Son logları göster; --export ile anonim destek paketi üret
+  logs       Son logları göster; inspect ile teşhis; --export ile anonim destek paketi üret
   config     Kimlik bilgisi ve ayarları yönet (set, show, init, path)
   settings   config için kısa kullanıcı komutu; argümansız show
   version    Sürümü yazdır
@@ -29,6 +29,10 @@ Seçenekler (ilgili komutlarda):
   --log-level <seviye>  debug | info | warn | error (run/once/check/logout)
   --json                Makine okunabilir JSON çıktı (status/check/paths/once)
   logs --tail N         Son N log satırını göster (varsayılan 20)
+  logs inspect          Log teşhisi: problem lokalizasyonu + sık hata + öneri
+  logs inspect --file   Arkadaştan gelen log dosyasını analiz et
+  logs inspect --json   Makine okunur log analizi
+  logs inspect filters  --component, --phase, --error-code, --level, --recent
   logs --export         Anonim destek paketi (.zip) üret
   logs --redact-level   standard | strict
   logs --out <dosya>    Export çıktı yolu
@@ -44,6 +48,9 @@ Eski Python bayrakları (alias): --daemon/-d, --once/-o, --status/-s,
   gsbwifi-alive run --config ~/.config/gsbwifi-alive/config.yaml
   gsbwifi-alive status --json
   gsbwifi-alive check --test-login
+  gsbwifi-alive logs inspect --file gsbwifi-alive.log
+  gsbwifi-alive logs inspect --error-code invalid_credentials
+  gsbwifi-alive logs inspect --component daemon --phase login
   gsbwifi-alive logs --export --redact-level standard
 
 Kimlik bilgileri yalnızca config_dir/.env dosyasından veya GSBWIFI_*

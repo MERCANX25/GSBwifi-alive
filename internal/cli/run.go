@@ -16,6 +16,7 @@ import (
 )
 
 func cmdRun(args []string, stdout, stderr io.Writer) int {
+	runStarted := time.Now()
 	fs := newFlagSet("run", stderr)
 	configPath := addConfigFlag(fs)
 	logLevel := fs.String("log-level", "", "log level (debug, info, warn, error)")
@@ -68,11 +69,23 @@ func cmdRun(args []string, stdout, stderr io.Writer) int {
 	logger, closeLog := openLoggerComponent(cfg, stderr, "run")
 	defer closeLog()
 	warnPermissions(cfg, logger)
-	logger.Info("run command starting", "check_interval_seconds", int(cfg.CheckInterval/time.Second), "target_ssid_filter", cfg.TargetSSID != "")
+	logger.Info("run command starting",
+		"phase", "run_started",
+		"check_interval_seconds", int(cfg.CheckInterval/time.Second),
+		"check_interval_ms", cfg.CheckInterval.Milliseconds(),
+		"target_ssid_filter", cfg.TargetSSID != "",
+		"target_ssid", cfg.TargetSSID,
+		"log_level", cfg.LogLevel,
+	)
 
 	portalClient, err := portal.New(portalConfig(cfg))
 	if err != nil {
-		logger.Error("portal client could not be created", "error", err)
+		logger.Error("portal client could not be created",
+			"phase", "portal_client_init",
+			"error_code", string(portal.CodeHTTPError),
+			"reason", "portal_client_init",
+			"duration_ms", time.Since(runStarted).Milliseconds(),
+		)
 		return exitError
 	}
 	runner, err := daemon.New(daemon.Options{
@@ -83,16 +96,39 @@ func cmdRun(args []string, stdout, stderr io.Writer) int {
 		Version: version,
 	})
 	if err != nil {
-		logger.Error("daemon could not be created", "error", err)
+		logger.Error("daemon could not be created",
+			"phase", "daemon_init",
+			"error_code", string(portal.CodeHTTPError),
+			"reason", "daemon_init",
+			"duration_ms", time.Since(runStarted).Milliseconds(),
+		)
 		return exitError
 	}
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
-	if err := runner.Run(ctx); err != nil {
-		logger.Error("daemon stopped with error", "error", err)
+	runErr := runner.Run(ctx)
+	if runErr != nil {
+		logger.Error("daemon stopped with error",
+			"phase", "run_error",
+			"error_code", string(portal.CodeHTTPError),
+			"reason", "daemon_run_error",
+			"duration_ms", time.Since(runStarted).Milliseconds(),
+		)
 		return exitError
 	}
+	logger.Info("run command returned",
+		"phase", "run_returned",
+		"duration_ms", time.Since(runStarted).Milliseconds(),
+		"reason", "shutdown",
+	)
 	return exitOK
+}
+
+func portalHost(client any) string {
+	if provider, ok := client.(interface{ LoginHost() string }); ok {
+		return provider.LoginHost()
+	}
+	return ""
 }

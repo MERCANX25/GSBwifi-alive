@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/signal"
 	"syscall"
+	"time"
 
 	"github.com/Mefamex/GSBwifi-alive/internal/daemon"
 	"github.com/Mefamex/GSBwifi-alive/internal/netinfo"
@@ -14,6 +15,7 @@ import (
 )
 
 func cmdOnce(args []string, stdout, stderr io.Writer) int {
+	onceStarted := time.Now()
 	fs := newFlagSet("once", stderr)
 	configPath := addConfigFlag(fs)
 	logLevel := fs.String("log-level", "", "log level (debug, info, warn, error)")
@@ -51,11 +53,21 @@ func cmdOnce(args []string, stdout, stderr io.Writer) int {
 	logger, closeLog := openLoggerComponent(cfg, stderr, "once")
 	defer closeLog()
 	warnPermissions(cfg, logger)
-	logger.Info("once command starting")
+	logger.Info("once command starting",
+		"phase", "cycle_started",
+		"check_interval_seconds", int(cfg.CheckInterval/time.Second),
+		"target_ssid_filter", cfg.TargetSSID != "",
+		"log_level", cfg.LogLevel,
+	)
 
 	portalClient, err := portal.New(portalConfig(cfg))
 	if err != nil {
-		logger.Error("portal client could not be created", "error", err)
+		logger.Error("portal client could not be created",
+			"phase", "portal_client_init",
+			"error_code", string(portal.CodeHTTPError),
+			"reason", "portal_client_init",
+			"duration_ms", time.Since(onceStarted).Milliseconds(),
+		)
 		return exitError
 	}
 	runner, err := daemon.New(daemon.Options{
@@ -66,13 +78,30 @@ func cmdOnce(args []string, stdout, stderr io.Writer) int {
 		Version: version,
 	})
 	if err != nil {
-		logger.Error("daemon could not be created", "error", err)
+		logger.Error("daemon could not be created",
+			"phase", "daemon_init",
+			"error_code", string(portal.CodeHTTPError),
+			"reason", "daemon_init",
+			"duration_ms", time.Since(onceStarted).Milliseconds(),
+		)
 		return exitError
 	}
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	status := runner.Once(ctx)
+	exitCode := statusExitCode(status)
+	logger.Info("once command completed",
+		"phase", "cycle_finished",
+		"state", status.State,
+		"error_code", status.LastError,
+		"reason", valueOrDefault(status.LastError, "ok"),
+		"internet_online", status.Details.InternetOnline,
+		"on_target_network", status.Details.OnTargetNetwork,
+		"current_ssid", status.Details.CurrentSSID,
+		"duration_ms", time.Since(onceStarted).Milliseconds(),
+		"exit_code", exitCode,
+	)
 
 	if *asJSON {
 		if err := writeJSON(stdout, status); err != nil {
@@ -82,5 +111,5 @@ func cmdOnce(args []string, stdout, stderr io.Writer) int {
 	} else {
 		printStatus(stdout, status)
 	}
-	return statusExitCode(status)
+	return exitCode
 }

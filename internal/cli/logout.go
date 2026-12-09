@@ -11,6 +11,7 @@ import (
 )
 
 func cmdLogout(args []string, stdout, stderr io.Writer) int {
+	logoutStarted := time.Now()
 	fs := newFlagSet("logout", stderr)
 	configPath := addConfigFlag(fs)
 	logLevel := fs.String("log-level", "", "log level (debug, info, warn, error)")
@@ -30,22 +31,38 @@ func cmdLogout(args []string, stdout, stderr io.Writer) int {
 	logger, closeLog := openLoggerComponent(cfg, stderr, "logout")
 	defer closeLog()
 	warnPermissions(cfg, logger)
-	logger.Info("logout requested")
+	logger.Info("logout requested", "phase", "logout_started")
 
 	portalClient, err := portal.New(portalConfig(cfg))
 	if err != nil {
-		logger.Error("portal client could not be created", "error", err)
+		logger.Error("portal client could not be created",
+			"phase", "portal_client_init",
+			"error_code", string(portal.CodeHTTPError),
+			"reason", "portal_client_init",
+			"duration_ms", time.Since(logoutStarted).Milliseconds(),
+		)
 		return exitError
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
 	if err := portalClient.Logout(ctx); err != nil {
 		code := portal.CodeOf(err)
-		logger.Error("logout failed", "error_code", code)
+		logger.Error("logout failed",
+			"phase", "logout",
+			"error_code", code,
+			"reason", portal.ReasonOf(err),
+			"http_status", portal.HTTPStatusOf(err),
+			"duration_ms", time.Since(logoutStarted).Milliseconds(),
+			"portal_host", portalClient.LoginHost(),
+		)
 		fmt.Fprintf(stderr, "çıkış başarısız: %s\n", code)
 		return exitError
 	}
-	logger.Info("logout request sent")
+	logger.Info("logout request sent",
+		"phase", "logout",
+		"duration_ms", time.Since(logoutStarted).Milliseconds(),
+		"portal_host", portalClient.LoginHost(),
+	)
 	fmt.Fprintln(stdout, "çıkış isteği gönderildi")
 
 	// Update the persisted status only when no daemon owns it.
@@ -55,7 +72,11 @@ func cmdLogout(args []string, stdout, stderr io.Writer) int {
 		status.Details.InternetOnline = false
 		status.LastCheckAt = time.Now().Format(time.RFC3339)
 		if err := plugin.WriteStatus(cfg.Paths.StateDir, status); err != nil {
-			logger.Warn("status file could not be updated", "error", err)
+			logger.Warn("status file could not be updated",
+				"phase", "status_write",
+				"error_code", "status_write",
+				"reason", "io_error",
+			)
 		}
 	}
 	return exitOK

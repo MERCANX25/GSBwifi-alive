@@ -19,6 +19,9 @@ import (
 )
 
 func cmdLogs(args []string, stdout, stderr io.Writer) int {
+	if len(args) > 0 && args[0] == "inspect" {
+		return cmdLogsInspect(args[1:], stdout, stderr)
+	}
 	fs := newFlagSet("logs", stderr)
 	configPath := addConfigFlag(fs)
 	export := fs.Bool("export", false, "create an anonymised support bundle")

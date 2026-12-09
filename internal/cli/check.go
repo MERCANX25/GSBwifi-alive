@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"io"
+	"log/slog"
 	"strings"
 	"time"
 
@@ -49,38 +50,69 @@ func cmdCheck(args []string, stdout, stderr io.Writer) int {
 	}
 	report := checkReport{Paths: plugin.FromConfig(cfg.Paths), PortalState: string(portal.StatusDisconnected)}
 
-	started := time.Now()
+	checkStarted := time.Now()
+	checkID := "check-1"
+	var checkLogger *slog.Logger
 	if err := cfg.EnsureDirs(); err == nil {
 		logger, closeLog := openLoggerComponent(cfg, stderr, "check")
+		checkLogger = logger
 		defer closeLog()
 		warnPermissions(cfg, logger)
-		logger.Debug("check started", "test_login", *testLogin, "test_logout", *testLogout)
+		logger.Info("check started",
+			"check_id", checkID,
+			"phase", "check_started",
+			"test_login", *testLogin,
+			"test_logout", *testLogout,
+			"target_ssid_filter", cfg.TargetSSID != "",
+			"log_level", cfg.LogLevel,
+		)
 		defer func() {
 			logger.Info("check completed",
+				"check_id", checkID,
+				"phase", "check_finished",
 				"config_ok", report.ConfigOK,
 				"portal_state", report.PortalState,
 				"internet_online", report.InternetOnline,
 				"error_code", report.ErrorCode,
 				"test_login", report.TestLogin,
 				"test_logout", report.TestLogout,
-				"duration_ms", time.Since(started).Milliseconds(),
+				"config_error", report.ConfigError != "",
+				"ssid_error", report.SSIDError != "",
+				"duration_ms", time.Since(checkStarted).Milliseconds(),
 			)
 		}()
 	}
 
 	if validateErr := cfg.Validate(); validateErr != nil {
 		report.ConfigError = validateErr.Error()
+		checkPhase(checkLogger, checkID, "config",
+			"ok", false,
+			"error_code", "invalid_configuration",
+			"reason", "invalid_configuration",
+		)
 	} else {
 		report.ConfigOK = true
+		checkPhase(checkLogger, checkID, "config", "ok", true)
 	}
 
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
 
+	ssidStarted := time.Now()
 	if ssid, ssidErr := netinfo.DetectCurrentSSID(ctx); ssidErr != nil {
 		report.SSIDError = ssidErr.Error()
+		checkPhase(checkLogger, checkID, "ssid",
+			"ok", false,
+			"reason", "ssid_lookup_failed",
+			"duration_ms", time.Since(ssidStarted).Milliseconds(),
+		)
 	} else {
 		report.CurrentSSID = ssid
+		checkPhase(checkLogger, checkID, "ssid",
+			"ok", true,
+			"current_ssid", ssid,
+			"duration_ms", time.Since(ssidStarted).Milliseconds(),
+		)
 	}
 
 	portalClient, portalErr := portal.New(portalConfig(cfg))
@@ -89,12 +121,26 @@ func cmdCheck(args []string, stdout, stderr io.Writer) int {
 		report.ConfigError = strings.TrimSpace(report.ConfigError + "\n" + portalErr.Error())
 	} else {
 		report.LoginHost = portalClient.LoginHost()
+		probeStarted := time.Now()
 		result, checkErr := portalClient.CheckInternet(ctx)
 		report.PortalState = string(result.Status)
 		report.InternetOnline = result.Status == portal.StatusConnected
+		checkAttrs := []any{
+			"check_status", report.PortalState,
+			"internet_online", report.InternetOnline,
+			"portal_host", portalClient.LoginHost(),
+			"location_present", result.Location != "",
+			"duration_ms", time.Since(probeStarted).Milliseconds(),
+		}
 		if checkErr != nil {
 			report.ErrorCode = string(portal.CodeOf(checkErr))
+			checkAttrs = append(checkAttrs,
+				"error_code", report.ErrorCode,
+				"reason", portal.ReasonOf(checkErr),
+				"http_status", portal.HTTPStatusOf(checkErr),
+			)
 		}
+		checkPhase(checkLogger, checkID, "portal_check", checkAttrs...)
 	}
 
 	if (*testLogin || *testLogout) && portalClient == nil {
@@ -106,11 +152,20 @@ func cmdCheck(args []string, stdout, stderr io.Writer) int {
 			fmt.Fprintln(stderr, "test-login için yapılandırma geçerli değil")
 			return exitError
 		}
+		loginStarted := time.Now()
 		err := portalClient.Login(ctx, cfg.Credentials.TCKimlik, cfg.Credentials.Sifre)
 		if err != nil {
 			report.TestLogin = string(portal.CodeOf(err))
+			checkPhase(checkLogger, checkID, "test_login",
+				"result", report.TestLogin,
+				"error_code", report.TestLogin,
+				"reason", portal.ReasonOf(err),
+				"http_status", portal.HTTPStatusOf(err),
+				"duration_ms", time.Since(loginStarted).Milliseconds(),
+			)
 		} else {
 			report.TestLogin = "ok"
+			checkPhase(checkLogger, checkID, "test_login", "result", "ok", "duration_ms", time.Since(loginStarted).Milliseconds())
 		}
 	}
 	if *testLogout {
@@ -118,11 +173,20 @@ func cmdCheck(args []string, stdout, stderr io.Writer) int {
 			fmt.Fprintln(stderr, "test-logout için yapılandırma geçerli değil")
 			return exitError
 		}
+		logoutStarted := time.Now()
 		err := portalClient.Logout(ctx)
 		if err != nil {
 			report.TestLogout = string(portal.CodeOf(err))
+			checkPhase(checkLogger, checkID, "test_logout",
+				"result", report.TestLogout,
+				"error_code", report.TestLogout,
+				"reason", portal.ReasonOf(err),
+				"http_status", portal.HTTPStatusOf(err),
+				"duration_ms", time.Since(logoutStarted).Milliseconds(),
+			)
 		} else {
 			report.TestLogout = "ok"
+			checkPhase(checkLogger, checkID, "test_logout", "result", "ok", "duration_ms", time.Since(logoutStarted).Milliseconds())
 		}
 	}
 
@@ -179,4 +243,12 @@ func printCheck(w io.Writer, report checkReport) {
 	if report.TestLogout != "" {
 		fmt.Fprintf(w, "test_logout     %s\n", report.TestLogout)
 	}
+}
+
+func checkPhase(logger *slog.Logger, checkID, phase string, attrs ...any) {
+	if logger == nil {
+		return
+	}
+	base := []any{"check_id", checkID, "phase", phase}
+	logger.Info("check phase", append(base, attrs...)...)
 }
