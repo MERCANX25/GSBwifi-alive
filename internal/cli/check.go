@@ -8,7 +8,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/Mefamex/GSBwifi-alive/internal/config"
 	"github.com/Mefamex/GSBwifi-alive/internal/netinfo"
 	"github.com/Mefamex/GSBwifi-alive/internal/plugin"
 	"github.com/Mefamex/GSBwifi-alive/internal/portal"
@@ -43,25 +42,19 @@ func cmdCheck(args []string, stdout, stderr io.Writer) int {
 		return flagExit(err)
 	}
 
-	cfg, err := config.Load(config.LoadOptions{ConfigFile: *configPath})
-	if err != nil {
-		fmt.Fprintln(stderr, err)
+	cfg, checkLogger, closeLog := prepareDiagnostics(*configPath, *logLevel, "check", stderr)
+	if cfg == nil {
 		return exitError
 	}
-	if err := applyLogLevel(cfg, *logLevel); err != nil {
-		fmt.Fprintln(stderr, err)
-		return exitError
+	if closeLog != nil {
+		defer closeLog()
 	}
 	report := checkReport{Paths: plugin.FromConfig(cfg.Paths), PortalState: string(portal.StatusDisconnected)}
 
 	checkStarted := time.Now()
 	checkID := "check-1"
-	var checkLogger *slog.Logger
-	if err := cfg.EnsureDirs(); err == nil {
-		logger, closeLog := openLoggerComponent(cfg, stderr, "check")
-		checkLogger = logger
-		defer closeLog()
-		warnPermissions(cfg, logger)
+	if checkLogger != nil {
+		logger := checkLogger
 		logger.Info("check started",
 			"check_id", checkID,
 			"phase", "check_started",
