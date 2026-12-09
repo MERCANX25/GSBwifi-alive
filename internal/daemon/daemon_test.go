@@ -16,6 +16,7 @@ import (
 type fakePortal struct {
 	results   []portal.CheckResult
 	errs      []error
+	constant  *portal.CheckResult
 	loginErr  error
 	checkCall atomic.Int32
 	loginCall atomic.Int32
@@ -28,6 +29,9 @@ func (f *fakePortal) CheckInternet(context.Context) (portal.CheckResult, error) 
 	}
 	if index < len(f.results) {
 		return f.results[index], nil
+	}
+	if f.constant != nil {
+		return *f.constant, nil
 	}
 	return portal.CheckResult{Status: portal.StatusConnected}, nil
 }
@@ -209,6 +213,63 @@ func TestStateFilePermissions(t *testing.T) {
 	}
 	if info.Mode().Perm() != 0o600 {
 		t.Fatalf("state.json must be 0600, got %04o", info.Mode().Perm())
+	}
+}
+
+func TestInvalidCredentialsStopAutomaticLogin(t *testing.T) {
+	loginNeeded := portal.CheckResult{Status: portal.StatusPortalLoginNeeded}
+	fake := &fakePortal{
+		constant: &loginNeeded,
+		loginErr: &portal.Error{Code: portal.CodeInvalidCredentials},
+	}
+	runner, paths := newTestDaemon(t, fake, nil, "")
+
+	if err := os.MkdirAll(paths.ConfigDir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	envFile := paths.EnvFile
+	if err := os.WriteFile(envFile, []byte("GSBWIFI_TC_KIMLIK=a\nGSBWIFI_SIFRE=b\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	runner.credentialKey = runner.currentCredentialKey()
+
+	var status plugin.Status
+	for i := 0; i < 5; i++ {
+		status = runner.Once(context.Background())
+	}
+	if got := fake.loginCall.Load(); got != 1 {
+		t.Fatalf("login must be attempted once, got %d", got)
+	}
+	if status.State != plugin.StateLoginFailed || status.LastError != string(portal.CodeInvalidCredentials) {
+		t.Fatalf("unexpected status %+v", status)
+	}
+
+	later := time.Now().Add(2 * time.Minute)
+	if err := os.Chtimes(envFile, later, later); err != nil {
+		t.Fatal(err)
+	}
+	status = runner.Once(context.Background())
+	if got := fake.loginCall.Load(); got != 2 {
+		t.Fatalf("login must be retried after .env change, got %d", got)
+	}
+	if status.LastError != string(portal.CodeInvalidCredentials) {
+		t.Fatalf("unexpected status after retry %+v", status)
+	}
+}
+
+func TestCaptchaStopsAfterThreeAttempts(t *testing.T) {
+	loginNeeded := portal.CheckResult{Status: portal.StatusPortalLoginNeeded}
+	fake := &fakePortal{
+		constant: &loginNeeded,
+		loginErr: &portal.Error{Code: portal.CodeCaptchaRequired},
+	}
+	runner, _ := newTestDaemon(t, fake, nil, "")
+
+	for i := 0; i < 5; i++ {
+		runner.Once(context.Background())
+	}
+	if got := fake.loginCall.Load(); got != captchaStopAfter {
+		t.Fatalf("login attempts = %d, want %d", got, captchaStopAfter)
 	}
 }
 

@@ -9,6 +9,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/Mefamex/GSBwifi-alive/internal/config"
 	"github.com/Mefamex/GSBwifi-alive/internal/daemon"
 	"github.com/Mefamex/GSBwifi-alive/internal/netinfo"
 	"github.com/Mefamex/GSBwifi-alive/internal/portal"
@@ -76,6 +77,9 @@ func cmdOnce(args []string, stdout, stderr io.Writer) int {
 		SSID:    netinfo.Provider{},
 		Logger:  logger,
 		Version: version,
+		Reload: func() (*config.Config, error) {
+			return config.Load(config.LoadOptions{ConfigFile: *configPath})
+		},
 	})
 	if err != nil {
 		logger.Error("daemon could not be created",

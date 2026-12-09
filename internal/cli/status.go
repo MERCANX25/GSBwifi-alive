@@ -84,6 +84,9 @@ func printStatus(w io.Writer, status plugin.Status) {
 	fmt.Fprintf(w, "internet       %s\n", internet)
 	fmt.Fprintf(w, "son giriş      %s\n", orDash(status.Details.LastLoginAt))
 	fmt.Fprintf(w, "son hata       %s\n", lastError)
+	if status.State == plugin.StateLoginFailed && status.LastError == "invalid_credentials" {
+		fmt.Fprintln(w, "Şifre ya da TC yanlış. Düzeltmek için: gsbwifi-alive settings set")
+	}
 }
 
 func statusExitCode(status plugin.Status) int {

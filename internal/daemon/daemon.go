@@ -42,6 +42,9 @@ type Options struct {
 	Logger  *slog.Logger
 	Version string
 	Now     func() time.Time
+	// Reload re-reads the configuration. It lets the daemon notice credentials
+	// that were fixed with `settings set` without a restart. Optional.
+	Reload func() (*config.Config, error)
 }
 
 // Daemon owns the keep-alive loop and the runtime state file.
@@ -57,6 +60,12 @@ type Daemon struct {
 	lastLoginAt string
 	failures    int
 	cycleSeq    int
+
+	reload         func() (*config.Config, error)
+	credentialKey  string
+	rejected       bool
+	rejectedLogged bool
+	captchaStreak  int
 
 	mu     sync.Mutex
 	status plugin.Status
@@ -86,8 +95,10 @@ func New(opts Options) (*Daemon, error) {
 		log:     logger,
 		version: opts.Version,
 		now:     now,
+		reload:  opts.Reload,
 		status:  plugin.NewStatus(opts.Version),
 	}
+	d.credentialKey = d.currentCredentialKey()
 	if d.cfg != nil {
 		if previous, err := plugin.ReadStatus(d.cfg.Paths.StateDir); err == nil {
 			d.lastLoginAt = previous.Details.LastLoginAt
@@ -101,6 +112,51 @@ func (d *Daemon) Status() plugin.Status {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	return d.status
+}
+
+// captchaStopAfter is the number of consecutive CAPTCHA challenges after which
+// automatic login attempts stop until the process restarts.
+const captchaStopAfter = 3
+
+// currentCredentialKey identifies the credentials in use, including the .env
+// modification time so that edits are detected even when values repeat.
+func (d *Daemon) currentCredentialKey() string {
+	var envMod string
+	if d.cfg != nil && d.cfg.Paths.EnvFile != "" {
+		if info, err := os.Stat(d.cfg.Paths.EnvFile); err == nil {
+			envMod = info.ModTime().UTC().Format(time.RFC3339Nano)
+		}
+	}
+	return d.cfg.Credentials.TCKimlik + "\x00" + d.cfg.Credentials.Sifre + "\x00" + envMod
+}
+
+// refreshCredentialState re-reads the configuration while automatic login is
+// suspended and resumes once the credentials change.
+func (d *Daemon) refreshCredentialState() {
+	if d.cfg == nil {
+		return
+	}
+	if d.reload != nil {
+		if cfg, err := d.reload(); err == nil && cfg != nil {
+			d.cfg.Credentials = cfg.Credentials
+		}
+	}
+	key := d.currentCredentialKey()
+	if key == d.credentialKey {
+		return
+	}
+	d.credentialKey = key
+	d.rejected = false
+	d.rejectedLogged = false
+	d.captchaStreak = 0
+	d.log.Info("credentials changed; automatic login re-enabled",
+		"phase", "login",
+		"reason", "credentials_changed",
+	)
+}
+
+func (d *Daemon) loginSuspended() bool {
+	return d.rejected || d.captchaStreak >= captchaStopAfter
 }
 
 // Run executes a cycle immediately and then repeatedly until ctx is
@@ -188,6 +244,12 @@ func (d *Daemon) Cycle(ctx context.Context) plugin.Status {
 	d.cycleSeq++
 	cycleID := fmt.Sprintf("cycle-%d", d.cycleSeq)
 	cycleSeq := d.cycleSeq
+
+	if d.loginSuspended() {
+		d.refreshCredentialState()
+	} else {
+		d.credentialKey = d.currentCredentialKey()
+	}
 
 	status := plugin.NewStatus(d.version)
 	status.Running = d.running
@@ -315,6 +377,10 @@ func (d *Daemon) Cycle(ctx context.Context) plugin.Status {
 	case portal.StatusPortalLoginNeeded:
 		status.State = plugin.StateLoginInProgress
 		status.Details.InternetOnline = false
+		if d.loginSuspended() {
+			d.suspendLogin(&status, cycleID, cycleSeq, cycleStarted)
+			return status
+		}
 		d.log.Info("captive portal detected; attempting login",
 			"cycle_id", cycleID,
 			"phase", "portal_check",
@@ -346,11 +412,19 @@ func (d *Daemon) Cycle(ctx context.Context) plugin.Status {
 			}
 			if status.LastError == string(portal.CodeCaptchaRequired) {
 				status.State = plugin.StateCaptchaRequired
+				d.captchaStreak++
 				d.log.Warn("portal requires human verification; backing off", attrs...)
 				// Keep explicit message for operators scanning logs.
 				d.log.Warn("portal login failed", attrs...)
 			} else {
 				status.State = plugin.StateLoginFailed
+				if status.LastError == string(portal.CodeInvalidCredentials) {
+					d.rejected = true
+					if !d.rejectedLogged {
+						d.rejectedLogged = true
+						d.log.Warn("kimlik reddedildi; otomatik giriş durduruldu. Düzeltmek için: gsbwifi-alive settings set", attrs...)
+					}
+				}
 				d.log.Warn("portal login failed", attrs...)
 			}
 			d.finishCycle(&status, cycleID, cycleSeq, cycleStarted)
@@ -388,6 +462,9 @@ func (d *Daemon) Cycle(ctx context.Context) plugin.Status {
 			status.Details.InternetOnline = true
 			status.Details.LastLoginAt = now.Format(time.RFC3339)
 			d.lastLoginAt = status.Details.LastLoginAt
+			d.rejected = false
+			d.rejectedLogged = false
+			d.captchaStreak = 0
 			d.log.Info("portal login succeeded", verifyAttrs...)
 		} else {
 			status.State = plugin.StateLoginFailed
@@ -426,6 +503,30 @@ func (d *Daemon) Cycle(ctx context.Context) plugin.Status {
 
 	d.finishCycle(&status, cycleID, cycleSeq, cycleStarted)
 	return status
+}
+
+func (d *Daemon) suspendLogin(status *plugin.Status, cycleID string, cycleSeq int, started time.Time) {
+	if d.rejected {
+		status.State = plugin.StateLoginFailed
+		status.LastError = string(portal.CodeInvalidCredentials)
+		d.log.Debug("portal login skipped: credentials were rejected",
+			"cycle_id", cycleID,
+			"phase", "login",
+			"error_code", status.LastError,
+			"reason", "credentials_rejected",
+			"hint", "gsbwifi-alive settings set",
+		)
+	} else {
+		status.State = plugin.StateCaptchaRequired
+		status.LastError = string(portal.CodeCaptchaRequired)
+		d.log.Debug("portal login skipped: captcha repeated",
+			"cycle_id", cycleID,
+			"phase", "login",
+			"error_code", status.LastError,
+			"reason", "captcha_repeated",
+		)
+	}
+	d.finishCycle(status, cycleID, cycleSeq, started)
 }
 
 func (d *Daemon) finishCycle(status *plugin.Status, cycleID string, cycleSeq int, started time.Time) {
@@ -557,9 +658,19 @@ func urlHost(raw string) string {
 }
 
 // nextDelay implements backoff for repeated failures. A successful cycle
-// always returns to the configured interval.
+// always returns to the configured interval. When automatic login is
+// suspended (rejected credentials or repeated CAPTCHA) the delay stays short
+// enough to keep observing connectivity but no login is attempted.
 func (d *Daemon) nextDelay(state string) time.Duration {
 	base := d.cfg.CheckInterval
+	if d.rejected {
+		d.failures = 0
+		return base
+	}
+	if d.captchaStreak >= captchaStopAfter {
+		d.failures = 0
+		return 15 * time.Minute
+	}
 	switch state {
 	case plugin.StateCaptchaRequired, plugin.StateLoginFailed:
 		d.failures++
