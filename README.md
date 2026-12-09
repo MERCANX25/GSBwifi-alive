@@ -260,7 +260,8 @@ Eski Python bayrakları alias olarak çalışır: `--daemon`/`-d`, `--once`/`-o`
     "target_ssid": "",
     "on_target_network": true,
     "internet_online": true,
-    "last_login_at": "2026-12-08T01:40:12+03:00"
+    "last_login_at": "2026-12-08T01:40:12+03:00",
+    "stale": false
   }
 }
 ```

@@ -5,7 +5,9 @@ import (
 	"fmt"
 	"io"
 	"runtime"
+	"time"
 
+	"github.com/Mefamex/GSBwifi-alive/internal/config"
 	"github.com/Mefamex/GSBwifi-alive/internal/plugin"
 )
 
@@ -49,6 +51,17 @@ func cmdStatus(args []string, stdout, stderr io.Writer) int {
 	}
 	status.Running = status.EffectiveRunning()
 
+	interval := config.DefaultCheckInterval
+	if cfg, cfgErr := config.Load(config.LoadOptions{ConfigFile: *configPath}); cfgErr == nil {
+		interval = cfg.CheckInterval
+	}
+	if status.Stale(time.Now(), interval) {
+		status.State = plugin.StateDisconnected
+		status.LastError = ""
+		status.Details.InternetOnline = false
+		status.Details.Stale = true
+	}
+
 	if *asJSON {
 		if err := writeJSON(stdout, status); err != nil {
 			fmt.Fprintln(stderr, err)
@@ -86,6 +99,9 @@ func printStatus(w io.Writer, status plugin.Status) {
 	fmt.Fprintf(w, "son hata       %s\n", lastError)
 	if status.State == plugin.StateLoginFailed && status.LastError == "invalid_credentials" {
 		fmt.Fprintln(w, "Şifre ya da TC yanlış. Düzeltmek için: gsbwifi-alive settings set")
+	}
+	if status.Details.Stale {
+		fmt.Fprintln(w, "Son bilgi bayat (gsbwifi-alive çalışmıyor). Başlatmak için: gsbwifi-alive run")
 	}
 }
 

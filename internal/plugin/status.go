@@ -7,6 +7,8 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"strings"
+	"time"
 )
 
 // SchemaVersion is the plugin contract version.
@@ -47,6 +49,8 @@ type Details struct {
 	OnTargetNetwork bool   `json:"on_target_network"`
 	InternetOnline  bool   `json:"internet_online"`
 	LastLoginAt     string `json:"last_login_at"`
+	// Stale marks a snapshot that is too old to describe the current state.
+	Stale bool `json:"stale"`
 }
 
 // ErrNoState means the daemon has not written a state file yet.
@@ -144,4 +148,31 @@ func (s Status) EffectiveRunning() bool {
 		return false
 	}
 	return ProcessAlive(s.Details.PID)
+}
+
+// StaleTolerance is the minimum age after which a snapshot from a dead process
+// is considered stale. wifiSentinel's portal_grace_sec defaults to 75s, so the
+// minimum keeps fresh data useful while older data is discarded.
+const StaleTolerance = 180 * time.Second
+
+// Stale reports whether the snapshot is too old to describe the current state.
+// A snapshot stays fresh while its process is alive, or while last_check_at is
+// younger than max(3*interval, StaleTolerance).
+func (s Status) Stale(now time.Time, interval time.Duration) bool {
+	if s.EffectiveRunning() {
+		return false
+	}
+	lastCheck := strings.TrimSpace(s.LastCheckAt)
+	if lastCheck == "" {
+		return true
+	}
+	checkedAt, err := time.Parse(time.RFC3339, lastCheck)
+	if err != nil {
+		return true
+	}
+	threshold := 3 * interval
+	if threshold < StaleTolerance {
+		threshold = StaleTolerance
+	}
+	return now.Sub(checkedAt) > threshold
 }

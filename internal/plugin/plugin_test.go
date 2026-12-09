@@ -6,6 +6,7 @@ import (
 	"os"
 	"runtime"
 	"testing"
+	"time"
 )
 
 func TestPathsJSONSchema(t *testing.T) {
@@ -99,6 +100,35 @@ func TestWriteReadStatusRoundTrip(t *testing.T) {
 func TestReadStatusMissing(t *testing.T) {
 	if _, err := ReadStatus(t.TempDir()); !errors.Is(err, ErrNoState) {
 		t.Fatalf("expected ErrNoState, got %v", err)
+	}
+}
+
+func TestStale(t *testing.T) {
+	now := time.Date(2026, 12, 9, 12, 0, 0, 0, time.UTC)
+	status := NewStatus("test")
+	status.Running = false
+	status.Details.PID = 1 << 30
+
+	status.LastCheckAt = ""
+	if !status.Stale(now, time.Minute) {
+		t.Fatal("empty last_check_at must be stale")
+	}
+
+	status.LastCheckAt = now.Add(-time.Hour).Format(time.RFC3339)
+	if !status.Stale(now, time.Minute) {
+		t.Fatal("one hour old snapshot must be stale")
+	}
+
+	status.LastCheckAt = now.Add(-10 * time.Second).Format(time.RFC3339)
+	if status.Stale(now, time.Minute) {
+		t.Fatal("ten second old snapshot must be fresh")
+	}
+
+	status.Running = true
+	status.Details.PID = os.Getpid()
+	status.LastCheckAt = ""
+	if status.Stale(now, time.Minute) {
+		t.Fatal("a live process is never stale")
 	}
 }
 

@@ -7,8 +7,10 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/Mefamex/GSBwifi-alive/internal/plugin"
+	"github.com/Mefamex/GSBwifi-alive/internal/portal"
 )
 
 func isolateEnvironment(t *testing.T) (configHome, stateHome string) {
@@ -85,6 +87,7 @@ func TestStatusJSONWithState(t *testing.T) {
 	written := plugin.NewStatus(version)
 	written.State = plugin.StateConnected
 	written.Running = false
+	written.LastCheckAt = time.Now().Format(time.RFC3339)
 	written.Details.CurrentSSID = "GSBWIFI"
 	written.Details.InternetOnline = true
 	if err := plugin.WriteStatus(stateDir, written); err != nil {
@@ -101,6 +104,68 @@ func TestStatusJSONWithState(t *testing.T) {
 	}
 	if status.State != plugin.StateConnected || status.Details.CurrentSSID != "GSBWIFI" {
 		t.Fatalf("unexpected status: %+v", status)
+	}
+}
+
+func TestStatusJSONStaleStateIsDiscarded(t *testing.T) {
+	_, stateHome := isolateEnvironment(t)
+	stateDir := filepath.Join(stateHome, "gsbwifi-alive")
+	written := plugin.NewStatus(version)
+	written.State = plugin.StateLoginFailed
+	written.LastError = string(portal.CodeInvalidCredentials)
+	written.Running = false
+	written.Details.PID = 1 << 30
+	written.Details.InternetOnline = false
+	written.LastCheckAt = time.Now().Add(-time.Hour).Format(time.RFC3339)
+	if err := plugin.WriteStatus(stateDir, written); err != nil {
+		t.Fatal(err)
+	}
+
+	var stdout, stderr bytes.Buffer
+	if code := run([]string{"status", "--json"}, &stdout, &stderr); code != exitOK {
+		t.Fatalf("unexpected exit code %d: %s", code, stderr.String())
+	}
+	var status plugin.Status
+	if err := json.Unmarshal(stdout.Bytes(), &status); err != nil {
+		t.Fatalf("invalid JSON: %v", err)
+	}
+	if status.State != plugin.StateDisconnected {
+		t.Fatalf("stale state must become disconnected, got %s", status.State)
+	}
+	if !status.Details.Stale {
+		t.Fatal("details.stale must be true")
+	}
+	if status.LastError != "" {
+		t.Fatalf("stale last_error must be cleared, got %q", status.LastError)
+	}
+	if status.Details.InternetOnline {
+		t.Fatal("stale internet_online must be false")
+	}
+}
+
+func TestStatusJSONFreshStateIsKept(t *testing.T) {
+	_, stateHome := isolateEnvironment(t)
+	stateDir := filepath.Join(stateHome, "gsbwifi-alive")
+	written := plugin.NewStatus(version)
+	written.State = plugin.StateLoginFailed
+	written.LastError = string(portal.CodeInvalidCredentials)
+	written.Running = false
+	written.Details.PID = 1 << 30
+	written.LastCheckAt = time.Now().Add(-10 * time.Second).Format(time.RFC3339)
+	if err := plugin.WriteStatus(stateDir, written); err != nil {
+		t.Fatal(err)
+	}
+
+	var stdout, stderr bytes.Buffer
+	if code := run([]string{"status", "--json"}, &stdout, &stderr); code != exitOK {
+		t.Fatalf("unexpected exit code %d: %s", code, stderr.String())
+	}
+	var status plugin.Status
+	if err := json.Unmarshal(stdout.Bytes(), &status); err != nil {
+		t.Fatalf("invalid JSON: %v", err)
+	}
+	if status.State != plugin.StateLoginFailed || status.Details.Stale {
+		t.Fatalf("fresh state must be kept: %+v", status)
 	}
 }
 
