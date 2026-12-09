@@ -105,18 +105,42 @@ func TestReadStatusMissing(t *testing.T) {
 	}
 }
 
-func TestRunLockRejectsLiveProcess(t *testing.T) {
+func TestRunLockRejectsSecondHolder(t *testing.T) {
 	dir := t.TempDir()
-	if err := os.WriteFile(LockPath(dir), []byte(strconv.Itoa(os.Getpid())+"\n"), 0o600); err != nil {
+	first, err := AcquireLock(dir)
+	if err != nil {
 		t.Fatal(err)
 	}
-	_, err := AcquireLock(dir)
+	defer first.Release()
+	_, err = AcquireLock(dir)
 	var busy *AlreadyRunningError
 	if !errors.As(err, &busy) {
 		t.Fatalf("expected AlreadyRunningError, got %v", err)
 	}
 	if busy.PID != os.Getpid() {
 		t.Fatalf("unexpected pid %d", busy.PID)
+	}
+	if pid, held := LockHeld(dir); !held || pid != os.Getpid() {
+		t.Fatalf("LockHeld = %d,%t; want own pid,true", pid, held)
+	}
+}
+
+// Issue #5: a leftover run.lock whose PID belongs to a live, unrelated
+// process (PID reuse after a crash) must not block a new run.
+func TestRunLockIgnoresLeftoverFileWithLivePID(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.WriteFile(LockPath(dir), []byte(strconv.Itoa(os.Getpid())+"\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, held := LockHeld(dir); held {
+		t.Fatal("unlocked leftover file must not count as held")
+	}
+	lock, err := AcquireLock(dir)
+	if err != nil {
+		t.Fatalf("leftover lock file blocked acquisition: %v", err)
+	}
+	if err := lock.Release(); err != nil {
+		t.Fatal(err)
 	}
 }
 

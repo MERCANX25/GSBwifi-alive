@@ -314,9 +314,11 @@ func TestRunRefusesWhenAnotherInstanceHoldsLock(t *testing.T) {
 	if err := os.MkdirAll(stateDir, 0o700); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(plugin.LockPath(stateDir), []byte(strconv.Itoa(os.Getpid())+"\n"), 0o600); err != nil {
+	held, err := plugin.AcquireLock(stateDir)
+	if err != nil {
 		t.Fatal(err)
 	}
+	defer held.Release()
 
 	var stdout, stderr bytes.Buffer
 	code := run([]string{"run"}, &stdout, &stderr)
