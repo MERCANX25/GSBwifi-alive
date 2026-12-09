@@ -150,3 +150,10 @@ func TestSanitizeScrubsObviousSecretsAndProjectCredentials(t *testing.T) {
 		}
 	}
 }
+
+func TestSanitizeScrubsAuthorizationSchemes(t *testing.T) {
+	out := Sanitize("Authorization: Bearer abc authorization: Basic abc")
+	if strings.Contains(out, "abc") {
+		t.Fatalf("authorization value leaked: %s", out)
+	}
+}

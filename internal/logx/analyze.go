@@ -71,9 +71,12 @@ type Analysis struct {
 
 var sensitiveKVRe = regexp.MustCompile(`(?i)([A-Za-z0-9_.-]*(?:password|passwd|sifre|şifre|secret|token|authorization|auth|cookie|jsessionid|sessionid|api[_-]?key|apikey|private[_-]?key|tc[_-]?kimlik|tckimlik|kimlik)[A-Za-z0-9_.-]*)\s*[:=]\s*("[^"]*"|'[^']*'|[^\s]+)`)
 
+var authorizationHeaderRe = regexp.MustCompile(`(?i)\bauthorization\s*:\s*(?:bearer|basic)\s+[A-Za-z0-9._~+/=-]+`)
+
 // Sanitize removes known secrets, checksum-valid T.C. Kimlik No values and
 // obvious key=value secrets. It is safe to run on already masked logs.
 func Sanitize(s string) string {
+	s = authorizationHeaderRe.ReplaceAllString(s, "authorization: ***")
 	s = sensitiveKVRe.ReplaceAllStringFunc(s, func(match string) string {
 		parts := sensitiveKVRe.FindStringSubmatch(match)
 		if len(parts) < 2 {
@@ -329,19 +332,6 @@ func recommendationFor(code, reason, phase, message string) string {
 func topFrequencies(maps ...map[string]int) []Frequency {
 	totals := map[string]int{}
 	for _, m := range maps {
-		for key, count := range m {
-			// Keep component noise down: frequency report focuses on actionable
-			// errors/phases/messages; component frequency is included when no
-			// error-like values exist.
-			totals[key] += count
-		}
-	}
-	// Rebuild from actionable maps only for a cleaner report.
-	totals = map[string]int{}
-	for i, m := range maps {
-		if i >= len(maps) { // pragma: no cover
-			continue
-		}
 		for key, count := range m {
 			totals[key] += count
 		}
