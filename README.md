@@ -369,6 +369,8 @@ Ayrıntılı alan haritası, sorun kodları + safe `reason`, `cycle_id`, `phase`
   - macOS: `xattr -d com.apple.quarantine gsbwifi-alive`
   - Windows: "Daha fazla bilgi" → "Yine de çalıştır"; kurumsal dağıtımda kod imzalama önerilir.
 - **Konum izni:** Windows 11 (24H2+) ve macOS 14+ konum izni olmadan SSID okumaz. Varsayılan `302 Location` host eşleşmesi SSID gerektirmediği için uygulama ek izin olmadan çalışır. `target_ssid` filtresi kullanırsanız bu platformlarda konum izni gerekebilir; SSID `<redacted>` dönerse istemci bunu `location permission` olarak raporlar ve giriş denemez.
+- **Windows SSID kod sayfası:** `netsh` çıktısı sistemin OEM kod sayfasındadır; Türkçe karakterli SSID'ler bozuk okunabilir ve `target_ssid` eşleşmeyebilir. Bu yüzden `target_ssid` boş bırakılması önerilir.
+- **macOS 15+ SSID:** `networksetup` konum izni olmadan bağlıyken bile "not associated" dönebilir. `target_ssid` için konum izni gerekir; boş bırakın.
 - **Rastgele MAC:** Portal ağlarında rastgele MAC (randomized MAC) özelliğini kapatın; MAC değişimi aktif portal oturumunu düşürür.
 - **`windows` ve `darwin`:** `plugin.yaml` içindeki `platforms` listesi yalnızca uçtan uca test edilmiş `GOOS` adlarını içerir (şu an `[linux]`). Diğer platformlar için binary üretilir; saha testleri tamamlandıkça listeye eklenir.
 

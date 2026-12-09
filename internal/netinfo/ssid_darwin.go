@@ -4,8 +4,8 @@ package netinfo
 
 import (
 	"context"
+	"errors"
 	"os/exec"
-	"strings"
 	"time"
 )
 
@@ -18,22 +18,13 @@ func platformCurrentSSID(ctx context.Context) (string, error) {
 		if err != nil {
 			continue
 		}
-		line := strings.TrimSpace(string(out))
-		if strings.Contains(strings.ToLower(line), "not associated") {
-			continue
+		ssid, parseErr := parseNetworksetup(string(out))
+		if parseErr == nil {
+			return ssid, nil
 		}
-		_, value, ok := strings.Cut(line, ":")
-		if !ok {
-			continue
+		if errors.Is(parseErr, ErrLocationPermission) {
+			return "", parseErr
 		}
-		ssid := strings.TrimSpace(value)
-		if ssid == "" {
-			continue
-		}
-		if strings.Contains(strings.ToLower(ssid), "redacted") {
-			return "", ErrLocationPermission
-		}
-		return ssid, nil
 	}
 	return "", ErrNotConnected
 }
