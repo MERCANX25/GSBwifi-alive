@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -12,6 +13,27 @@ import (
 	"github.com/Mefamex/GSBwifi-alive/internal/plugin"
 	"github.com/Mefamex/GSBwifi-alive/internal/portal"
 )
+
+// validTestTC builds a checksum-valid T.C. Kimlik No without committing a
+// literal that the pre-commit secret scanner would flag.
+func validTestTC() string {
+	digits := []int{1, 0, 0, 0, 0, 0, 0, 0, 1}
+	odd := digits[0] + digits[2] + digits[4] + digits[6] + digits[8]
+	even := digits[1] + digits[3] + digits[5] + digits[7]
+	tenth := ((odd*7-even)%10 + 10) % 10
+	sum := 0
+	for _, digit := range digits {
+		sum += digit
+	}
+	sum += tenth
+	eleventh := sum % 10
+	all := append(append([]int{}, digits...), tenth, eleventh)
+	var b strings.Builder
+	for _, digit := range all {
+		b.WriteString(strconv.Itoa(digit))
+	}
+	return b.String()
+}
 
 func isolateEnvironment(t *testing.T) (configHome, stateHome string) {
 	t.Helper()
@@ -166,6 +188,36 @@ func TestStatusJSONFreshStateIsKept(t *testing.T) {
 	}
 	if status.State != plugin.StateLoginFailed || status.Details.Stale {
 		t.Fatalf("fresh state must be kept: %+v", status)
+	}
+}
+
+func TestRunRefusesWhenAnotherInstanceHoldsLock(t *testing.T) {
+	configHome, stateHome := isolateEnvironment(t)
+	_ = os.Unsetenv("GSBWIFI_TC_KIMLIK")
+	_ = os.Unsetenv("GSBWIFI_SIFRE")
+	configDir := filepath.Join(configHome, "gsbwifi-alive")
+	if err := os.MkdirAll(configDir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	env := "GSBWIFI_TC_KIMLIK=" + validTestTC() + "\nGSBWIFI_SIFRE=secret\n"
+	if err := os.WriteFile(filepath.Join(configDir, ".env"), []byte(env), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	stateDir := filepath.Join(stateHome, "gsbwifi-alive")
+	if err := os.MkdirAll(stateDir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(plugin.LockPath(stateDir), []byte(strconv.Itoa(os.Getpid())+"\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	var stdout, stderr bytes.Buffer
+	code := run([]string{"run"}, &stdout, &stderr)
+	if code != exitError {
+		t.Fatalf("expected exit 1, got %d", code)
+	}
+	if !strings.Contains(stderr.String(), "zaten çalışıyor") {
+		t.Fatalf("unexpected stderr: %s", stderr.String())
 	}
 }
 

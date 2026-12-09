@@ -4,7 +4,9 @@ import (
 	"encoding/json"
 	"errors"
 	"os"
+	"path/filepath"
 	"runtime"
+	"strconv"
 	"testing"
 	"time"
 )
@@ -100,6 +102,45 @@ func TestWriteReadStatusRoundTrip(t *testing.T) {
 func TestReadStatusMissing(t *testing.T) {
 	if _, err := ReadStatus(t.TempDir()); !errors.Is(err, ErrNoState) {
 		t.Fatalf("expected ErrNoState, got %v", err)
+	}
+}
+
+func TestRunLockRejectsLiveProcess(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.WriteFile(LockPath(dir), []byte(strconv.Itoa(os.Getpid())+"\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	_, err := AcquireLock(dir)
+	var busy *AlreadyRunningError
+	if !errors.As(err, &busy) {
+		t.Fatalf("expected AlreadyRunningError, got %v", err)
+	}
+	if busy.PID != os.Getpid() {
+		t.Fatalf("unexpected pid %d", busy.PID)
+	}
+}
+
+func TestRunLockTakesOverStaleLock(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.WriteFile(LockPath(dir), []byte("1073741824\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	lock, err := AcquireLock(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	pid, held := LockHeld(dir)
+	if !held || pid != os.Getpid() {
+		t.Fatalf("new lock not held by this process: pid=%d held=%t", pid, held)
+	}
+	if err := lock.Release(); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(LockPath(dir)); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("lock file must be removed, stat err = %v", err)
+	}
+	if _, held := LockHeld(filepath.Dir(LockPath(dir))); held {
+		t.Fatal("released lock must not be held")
 	}
 }
 

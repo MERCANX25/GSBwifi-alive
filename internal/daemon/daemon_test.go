@@ -273,6 +273,39 @@ func TestCaptchaStopsAfterThreeAttempts(t *testing.T) {
 	}
 }
 
+func TestOnceSkipStateWriteKeepsDaemonState(t *testing.T) {
+	paths := config.NewPathsFor(t.TempDir())
+	cfg := config.Defaults()
+	cfg.Paths = paths
+	cfg.Credentials = config.Credentials{TCKimlik: "test-user", Sifre: "secret"}
+	original := plugin.NewStatus("test")
+	original.State = plugin.StateLoginFailed
+	original.LastError = string(portal.CodeInvalidCredentials)
+	original.Running = true
+	original.Details.PID = os.Getpid()
+	original.LastCheckAt = time.Now().Format(time.RFC3339)
+	if err := plugin.WriteStatus(paths.StateDir, original); err != nil {
+		t.Fatal(err)
+	}
+
+	runner, err := New(Options{Config: cfg, Portal: &fakePortal{}, Version: "test", SkipStateWrite: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	status := runner.Once(context.Background())
+	if status.State != plugin.StateConnected {
+		t.Fatalf("unexpected in-memory status %+v", status)
+	}
+
+	loaded, err := plugin.ReadStatus(paths.StateDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if loaded.State != plugin.StateLoginFailed || loaded.LastError != string(portal.CodeInvalidCredentials) {
+		t.Fatalf("state file was overwritten: %+v", loaded)
+	}
+}
+
 func TestNextDelayResetsAfterSuccess(t *testing.T) {
 	fake := &fakePortal{}
 	runner, _ := newTestDaemon(t, fake, nil, "")

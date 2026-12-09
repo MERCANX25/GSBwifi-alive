@@ -2,6 +2,7 @@ package cli
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -12,6 +13,7 @@ import (
 	"github.com/Mefamex/GSBwifi-alive/internal/config"
 	"github.com/Mefamex/GSBwifi-alive/internal/daemon"
 	"github.com/Mefamex/GSBwifi-alive/internal/netinfo"
+	"github.com/Mefamex/GSBwifi-alive/internal/plugin"
 	"github.com/Mefamex/GSBwifi-alive/internal/portal"
 )
 
@@ -65,6 +67,18 @@ func cmdRun(args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintln(stderr, err)
 		return exitError
 	}
+
+	lock, lockErr := plugin.AcquireLock(cfg.Paths.StateDir)
+	if lockErr != nil {
+		var busy *plugin.AlreadyRunningError
+		if errors.As(lockErr, &busy) {
+			fmt.Fprintf(stderr, "%s. Durum için: gsbwifi-alive status\n", busy.Error())
+		} else {
+			fmt.Fprintln(stderr, lockErr)
+		}
+		return exitError
+	}
+	defer func() { _ = lock.Release() }()
 
 	logger, closeLog := openLoggerComponent(cfg, stderr, "run")
 	defer closeLog()

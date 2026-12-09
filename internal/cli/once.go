@@ -12,6 +12,7 @@ import (
 	"github.com/Mefamex/GSBwifi-alive/internal/config"
 	"github.com/Mefamex/GSBwifi-alive/internal/daemon"
 	"github.com/Mefamex/GSBwifi-alive/internal/netinfo"
+	"github.com/Mefamex/GSBwifi-alive/internal/plugin"
 	"github.com/Mefamex/GSBwifi-alive/internal/portal"
 )
 
@@ -71,6 +72,12 @@ func cmdOnce(args []string, stdout, stderr io.Writer) int {
 		)
 		return exitError
 	}
+	skipStateWrite := false
+	if pid, held := plugin.LockHeld(cfg.Paths.StateDir); held {
+		skipStateWrite = true
+		fmt.Fprintf(stderr, "uyarı: gsbwifi-alive zaten çalışıyor (pid %d); durum dosyası korunacak\n", pid)
+	}
+
 	runner, err := daemon.New(daemon.Options{
 		Config:  cfg,
 		Portal:  portalClient,
@@ -80,6 +87,7 @@ func cmdOnce(args []string, stdout, stderr io.Writer) int {
 		Reload: func() (*config.Config, error) {
 			return config.Load(config.LoadOptions{ConfigFile: *configPath})
 		},
+		SkipStateWrite: skipStateWrite,
 	})
 	if err != nil {
 		logger.Error("daemon could not be created",

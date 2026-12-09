@@ -45,6 +45,9 @@ type Options struct {
 	// Reload re-reads the configuration. It lets the daemon notice credentials
 	// that were fixed with `settings set` without a restart. Optional.
 	Reload func() (*config.Config, error)
+	// SkipStateWrite keeps once/check runs from overwriting the state file of a
+	// live daemon.
+	SkipStateWrite bool
 }
 
 // Daemon owns the keep-alive loop and the runtime state file.
@@ -66,6 +69,7 @@ type Daemon struct {
 	rejected       bool
 	rejectedLogged bool
 	captchaStreak  int
+	skipStateWrite bool
 
 	mu     sync.Mutex
 	status plugin.Status
@@ -89,14 +93,15 @@ func New(opts Options) (*Daemon, error) {
 		now = time.Now
 	}
 	d := &Daemon{
-		cfg:     opts.Config,
-		portal:  opts.Portal,
-		ssid:    opts.SSID,
-		log:     logger,
-		version: opts.Version,
-		now:     now,
-		reload:  opts.Reload,
-		status:  plugin.NewStatus(opts.Version),
+		cfg:            opts.Config,
+		portal:         opts.Portal,
+		ssid:           opts.SSID,
+		log:            logger,
+		version:        opts.Version,
+		now:            now,
+		reload:         opts.Reload,
+		status:         plugin.NewStatus(opts.Version),
+		skipStateWrite: opts.SkipStateWrite,
 	}
 	d.credentialKey = d.currentCredentialKey()
 	if d.cfg != nil {
@@ -573,6 +578,9 @@ func (d *Daemon) persist(status plugin.Status) {
 	d.mu.Lock()
 	d.status = status
 	d.mu.Unlock()
+	if d.skipStateWrite {
+		return
+	}
 	if d.cfg == nil || d.cfg.Paths.StateDir == "" {
 		return
 	}
