@@ -8,7 +8,7 @@ import (
 )
 
 // version is set by Main from the command entrypoint release metadata.
-var version = "0.1.1"
+var version string
 
 // Exit codes shared by the CLI and documented in README.
 const (

@@ -1,7 +1,7 @@
 BINARY := gsbwifi-alive
 PKG := ./cmd/gsbwifi-alive
 GO ?= go
-VERSION ?= 0.1.1
+VERSION ?= $(shell git describe --tags --always --dirty 2>/dev/null || echo dev)
 
 .PHONY: all install reinstall update run build test test-race vet fmt lint verify hooks snapshot clean remove dist
 

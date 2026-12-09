@@ -35,7 +35,7 @@ func TestPathsJSONSchema(t *testing.T) {
 }
 
 func TestStatusJSONSchema(t *testing.T) {
-	status := NewStatus("0.1.0")
+	status := NewStatus("test-version")
 	status.Running = true
 	status.State = StateConnected
 	status.LastCheckAt = "2026-12-08T02:15:00+03:00"
@@ -71,7 +71,7 @@ func TestStatusJSONSchema(t *testing.T) {
 
 func TestWriteReadStatusRoundTrip(t *testing.T) {
 	dir := t.TempDir()
-	status := NewStatus("0.1.0")
+	status := NewStatus("test-version")
 	status.Running = true
 	status.State = StateLoginInProgress
 	status.LastError = "timeout"
@@ -174,7 +174,7 @@ func TestStale(t *testing.T) {
 }
 
 func TestEffectiveRunning(t *testing.T) {
-	status := NewStatus("0.1.0")
+	status := NewStatus("test-version")
 	status.Running = true
 	status.Details.PID = os.Getpid()
 	if !status.EffectiveRunning() {

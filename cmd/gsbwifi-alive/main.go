@@ -8,7 +8,7 @@ import (
 )
 
 // version is overridden at release time via -ldflags "-X main.version=...".
-var version = "0.1.1"
+var version = "dev"
 
 func main() {
 	os.Exit(cli.Main(version, os.Args[1:], os.Stdout, os.Stderr))

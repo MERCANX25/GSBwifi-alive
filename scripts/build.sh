@@ -1,9 +1,9 @@
 #!/bin/sh
 # Build reproducible project-local release artifacts into ./dist.
-# Usage: VERSION=0.1.1 sh scripts/build.sh
+# Usage: VERSION=v0.1.1 sh scripts/build.sh
 set -eu
 
-VERSION=${VERSION:-0.1.1}
+VERSION=${VERSION:-$(git describe --tags --always --dirty 2>/dev/null || echo dev)}
 ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 DIST="$ROOT/dist"
 PROJECT=gsbwifi-alive

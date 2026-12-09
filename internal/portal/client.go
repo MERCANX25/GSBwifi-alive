@@ -8,8 +8,8 @@ import (
 )
 
 const (
-	defaultTimeout = 15 * time.Second
-	userAgent      = "gsbwifi-alive/0.1 (+https://github.com/Mefamex/GSBwifi-alive)"
+	defaultTimeout   = 15 * time.Second
+	defaultUserAgent = "gsbwifi-alive (+https://github.com/Mefamex/GSBwifi-alive)"
 )
 
 // newHTTPClient returns the hardened client used for all portal traffic:

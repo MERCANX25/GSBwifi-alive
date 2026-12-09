@@ -91,6 +91,7 @@ type Config struct {
 	PasswordField string
 	SuccessText   string
 	Timeout       time.Duration
+	UserAgent     string
 }
 
 // Portal is a hardened captive-portal client.
@@ -127,6 +128,9 @@ func NewWithClient(cfg Config, base *http.Client) (*Portal, error) {
 	timeout := cfg.Timeout
 	if timeout <= 0 {
 		timeout = defaultTimeout
+	}
+	if cfg.UserAgent == "" {
+		cfg.UserAgent = defaultUserAgent
 	}
 	client := newHTTPClient(timeout)
 	if base != nil {
@@ -178,7 +182,7 @@ func (p *Portal) CheckInternet(ctx context.Context) (CheckResult, error) {
 	if err != nil {
 		return CheckResult{Status: StatusDisconnected}, &Error{Code: CodeHTTPError, Err: err}
 	}
-	req.Header.Set("User-Agent", userAgent)
+	req.Header.Set("User-Agent", p.cfg.UserAgent)
 	req.Header.Set("Cache-Control", "no-store")
 	req.Header.Set("Pragma", "no-cache")
 
@@ -226,7 +230,7 @@ func (p *Portal) Login(ctx context.Context, tcKimlik, sifre string) error {
 	if err != nil {
 		return &Error{Code: CodeHTTPError, Err: err}
 	}
-	req.Header.Set("User-Agent", userAgent)
+	req.Header.Set("User-Agent", p.cfg.UserAgent)
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	req.Header.Set("Accept", "text/html,application/xhtml+xml")
 
@@ -285,7 +289,7 @@ func (p *Portal) Logout(ctx context.Context) error {
 	if err != nil {
 		return &Error{Code: CodeHTTPError, Err: err}
 	}
-	req.Header.Set("User-Agent", userAgent)
+	req.Header.Set("User-Agent", p.cfg.UserAgent)
 	resp, err := p.clientFor().Do(req)
 	if err != nil {
 		return classify(err)
