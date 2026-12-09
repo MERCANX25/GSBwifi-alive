@@ -40,6 +40,10 @@ func cmdLogsInspect(args []string, stdout, stderr io.Writer) int {
 	report, err := logx.AnalyzeFile(target, *maxBytes)
 	if err != nil {
 		if errors.Is(err, os.ErrNotExist) {
+			if strings.TrimSpace(*filePath) != "" {
+				fmt.Fprintf(stderr, "dosya bulunamadı: %s\n", target)
+				return exitError
+			}
 			if *asJSON {
 				if err := writeJSON(stdout, logx.Analysis{Levels: map[string]int{}, Components: map[string]int{}, Phases: map[string]int{}, ErrorCodes: map[string]int{}, Reasons: map[string]int{}, States: map[string]int{}, Messages: map[string]int{}}); err != nil {
 					fmt.Fprintln(stderr, err)

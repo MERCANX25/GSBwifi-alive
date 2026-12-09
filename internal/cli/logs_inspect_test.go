@@ -117,11 +117,11 @@ func TestLogsInspectRotatedLogsAndNoLogFile(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	code = run([]string{"logs", "inspect", "--file", filepath.Join(dir, "missing.log")}, &stdout, &stderr)
-	if code != exitOK {
-		t.Fatalf("missing log should not fail: %d %s", code, stderr.String())
+	if code != exitError {
+		t.Fatalf("explicit missing log must fail: %d", code)
 	}
-	if !strings.Contains(stdout.String(), "henüz log dosyası yok") {
-		t.Fatalf("missing output %s", stdout.String())
+	if !strings.Contains(stderr.String(), "dosya bulunamadı") {
+		t.Fatalf("missing error %s", stderr.String())
 	}
 }
 

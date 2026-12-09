@@ -91,6 +91,48 @@ func TestPathsJSON(t *testing.T) {
 	}
 }
 
+func TestStatusHumanWithoutStateExplainsFirstRun(t *testing.T) {
+	isolateEnvironment(t)
+	var stdout, stderr bytes.Buffer
+	if code := run([]string{"status"}, &stdout, &stderr); code != exitOK {
+		t.Fatalf("unexpected exit code %d: %s", code, stderr.String())
+	}
+	output := stdout.String()
+	if !strings.Contains(output, "Henüz hiç çalıştırılmadı") || !strings.Contains(output, "gsbwifi-alive run") {
+		t.Fatalf("missing first-run hint: %s", output)
+	}
+	if strings.Contains(output, "pid 0") {
+		t.Fatalf("must not show pid 0: %s", output)
+	}
+}
+
+func TestLogsInspectMissingFileFails(t *testing.T) {
+	isolateEnvironment(t)
+	missing := filepath.Join(t.TempDir(), "yok.log")
+	var stdout, stderr bytes.Buffer
+	if code := run([]string{"logs", "inspect", "--file", missing}, &stdout, &stderr); code != exitError {
+		t.Fatalf("expected exit 1, got %d", code)
+	}
+	if !strings.Contains(stderr.String(), "dosya bulunamadı") {
+		t.Fatalf("unexpected stderr: %s", stderr.String())
+	}
+}
+
+func TestLogsInspectEmptyFilePrintsOnePlaceholder(t *testing.T) {
+	isolateEnvironment(t)
+	empty := filepath.Join(t.TempDir(), "bos.log")
+	if err := os.WriteFile(empty, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	var stdout, stderr bytes.Buffer
+	if code := run([]string{"logs", "inspect", "--file", empty}, &stdout, &stderr); code != exitOK {
+		t.Fatalf("unexpected exit code %d: %s", code, stderr.String())
+	}
+	if got := strings.Count(stdout.String(), "- yok"); got != 1 {
+		t.Fatalf("expected exactly one placeholder, got %d:\n%s", got, stdout.String())
+	}
+}
+
 func TestStatusJSONWithoutState(t *testing.T) {
 	isolateEnvironment(t)
 	var stdout, stderr bytes.Buffer

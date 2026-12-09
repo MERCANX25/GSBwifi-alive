@@ -497,9 +497,6 @@ func RenderAnalysis(report Analysis) string {
 	}
 
 	b.WriteString("\n=== Sık görülenler ===\n")
-	if len(report.Frequent) == 0 {
-		b.WriteString("- yok\n")
-	}
 	// Render frequency from actionable maps for readability.
 	freqs := frequencies(report.ErrorCodes, 8)
 	if len(freqs) == 0 {

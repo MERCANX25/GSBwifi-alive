@@ -26,11 +26,13 @@ func cmdStatus(args []string, stdout, stderr io.Writer) int {
 	}
 
 	status, err := plugin.ReadStatus(paths.StateDir)
+	neverRan := false
 	if err != nil {
 		if !errors.Is(err, plugin.ErrNoState) {
 			fmt.Fprintln(stderr, err)
 			return exitError
 		}
+		neverRan = true
 		status = plugin.NewStatus(version)
 		status.Details.PID = 0
 	}
@@ -67,6 +69,10 @@ func cmdStatus(args []string, stdout, stderr io.Writer) int {
 			fmt.Fprintln(stderr, err)
 			return exitError
 		}
+		return exitOK
+	}
+	if neverRan {
+		fmt.Fprintln(stdout, "Henüz hiç çalıştırılmadı. Başlatmak için: gsbwifi-alive run")
 		return exitOK
 	}
 	printStatus(stdout, status)
