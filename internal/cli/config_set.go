@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/Mefamex/GSBwifi-alive/internal/config"
+	"github.com/Mefamex/GSBwifi-alive/internal/fsutil"
 	"github.com/Mefamex/GSBwifi-alive/internal/logx"
 )
 
@@ -115,7 +116,7 @@ func setCredentials(args []string, stdin *os.File, stdout, stderr io.Writer) int
 		original = string(b)
 	}
 	content := upsertDotEnv(original, updates)
-	if err := writeFile0600(paths.EnvFile, []byte(content)); err != nil {
+	if err := fsutil.WriteFileAtomic(paths.EnvFile, []byte(content), 0o600); err != nil {
 		fmt.Fprintf(stderr, ".env yazılamadı: %v\n", err)
 		return exitError
 	}

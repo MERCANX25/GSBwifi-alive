@@ -9,6 +9,8 @@ import (
 	"runtime"
 	"strings"
 	"time"
+
+	"github.com/Mefamex/GSBwifi-alive/internal/fsutil"
 )
 
 // SchemaVersion is the plugin contract version.
@@ -102,42 +104,10 @@ func WriteStatus(stateDir string, status Status) error {
 	}
 	data = append(data, '\n')
 
-	temp, err := os.CreateTemp(stateDir, ".state-*.json")
-	if err != nil {
-		return fmt.Errorf("create temporary status file: %w", err)
-	}
-	tempName := temp.Name()
-	cleanup := true
-	defer func() {
-		if cleanup {
-			_ = os.Remove(tempName)
-		}
-	}()
-
-	if _, err := temp.Write(data); err != nil {
-		_ = temp.Close()
+	target := StatusPath(stateDir)
+	if err := fsutil.WriteFileAtomic(target, data, 0o600); err != nil {
 		return fmt.Errorf("write status: %w", err)
 	}
-	if err := temp.Chmod(0o600); err != nil {
-		_ = temp.Close()
-		return fmt.Errorf("chmod status: %w", err)
-	}
-	if err := temp.Sync(); err != nil {
-		_ = temp.Close()
-		return fmt.Errorf("sync status: %w", err)
-	}
-	if err := temp.Close(); err != nil {
-		return fmt.Errorf("close status: %w", err)
-	}
-
-	target := StatusPath(stateDir)
-	if err := os.Remove(target); err != nil && !errors.Is(err, os.ErrNotExist) {
-		return fmt.Errorf("replace status file: %w", err)
-	}
-	if err := os.Rename(tempName, target); err != nil {
-		return fmt.Errorf("rename status file: %w", err)
-	}
-	cleanup = false
 	return nil
 }
 

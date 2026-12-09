@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"io"
 	"os"
+
+	"github.com/Mefamex/GSBwifi-alive/internal/fsutil"
 )
 
 func cmdConfigInit(args []string, stdout, stderr io.Writer) int {
@@ -30,7 +32,7 @@ func cmdConfigInit(args []string, stdout, stderr io.Writer) int {
 		}
 	}
 	content := defaultConfigYAML()
-	if err := writeFile0600(paths.ConfigFile, []byte(content)); err != nil {
+	if err := fsutil.WriteFileAtomic(paths.ConfigFile, []byte(content), 0o600); err != nil {
 		fmt.Fprintf(stderr, "config.yaml yazılamadı: %v\n", err)
 		return exitError
 	}

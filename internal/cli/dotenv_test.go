@@ -8,6 +8,8 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+
+	"github.com/Mefamex/GSBwifi-alive/internal/fsutil"
 )
 
 func testValidTC(t *testing.T) string {
@@ -111,7 +113,7 @@ func TestWriteFile0600ReplacesExistingFile(t *testing.T) {
 	if err := os.WriteFile(path, []byte("old"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if err := writeFile0600(path, []byte("new")); err != nil {
+	if err := fsutil.WriteFileAtomic(path, []byte("new"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	data, err := os.ReadFile(path)
