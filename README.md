@@ -162,6 +162,8 @@ Windows'ta dosya izinlerini yalnızca geçerli kullanıcıya kısıtlayın:
 icacls "%APPDATA%\gsbwifi-alive\.env" /inheritance:r /grant:r "%USERNAME%:R,W"
 ```
 
+Varsayılan konum (`%APPDATA%`) yalnızca sizin hesabınıza açıktır. `--config` ile `%APPDATA%` dışında bir klasör kullanırsanız `.env` başka kullanıcılara açık kalabilir; yukarıdaki `icacls` komutunu o klasördeki `.env` için de çalıştırın. Program bu durumda tek satır uyarı basar.
+
 **Katı kural:** `.env` yalnızca config dizininden okunur. Çalışma dizinindeki (repo kökü gibi) `.env` **asla** okunmaz; böylece yanlışlıkla commit edilmesi veya başka bir sürecin kimlikleri kapması engellenir.
 
 ### `config.yaml` (isteğe bağlı)

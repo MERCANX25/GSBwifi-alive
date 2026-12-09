@@ -34,6 +34,7 @@ func setCredentials(args []string, stdin *os.File, stdout, stderr io.Writer) int
 		fmt.Fprintln(stderr, err)
 		return exitError
 	}
+	warnWindowsConfigACL(stderr, paths)
 
 	existing := map[string]string{}
 	if data, readErr := os.ReadFile(paths.EnvFile); readErr == nil {
