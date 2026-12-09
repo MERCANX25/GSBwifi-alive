@@ -48,7 +48,7 @@ func cmdConfigShow(args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintln(stdout, "  • Ayar:       gsbwifi-alive settings init")
 		fmt.Fprintln(stdout, "  • Kontrol:    gsbwifi-alive check")
 		fmt.Fprintln(stdout, "  • Log:        gsbwifi-alive logs --tail 100")
-		return exitError
+		return exitOK
 	}
 	fmt.Fprintf(stdout, "durum        hazır\n")
 	fmt.Fprintln(stdout, "sonraki adım: gsbwifi-alive once | run | check --test-login")

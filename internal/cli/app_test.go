@@ -363,6 +363,19 @@ func TestOnceInvalidConfig(t *testing.T) {
 	}
 }
 
+func TestSettingsWithoutSubcommandIsSuccessful(t *testing.T) {
+	isolateEnvironment(t)
+	for _, command := range []string{"settings", "config"} {
+		var stdout, stderr bytes.Buffer
+		if code := run([]string{command}, &stdout, &stderr); code != exitOK {
+			t.Fatalf("%s without subcommand exited %d: %s", command, code, stderr.String())
+		}
+		if !strings.Contains(stdout.String(), "tc_kimlik") {
+			t.Fatalf("%s did not show settings: %s", command, stdout.String())
+		}
+	}
+}
+
 func TestUnknownCommand(t *testing.T) {
 	isolateEnvironment(t)
 	var stdout, stderr bytes.Buffer

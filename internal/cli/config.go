@@ -7,8 +7,7 @@ import (
 
 func cmdConfig(args []string, stdout, stderr io.Writer) int {
 	if len(args) == 0 {
-		printConfigUsage(stderr)
-		return exitError
+		return cmdConfigShow(nil, stdout, stderr)
 	}
 	switch args[0] {
 	case "set":
