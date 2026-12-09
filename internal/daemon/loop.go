@@ -30,8 +30,8 @@ func (d *Daemon) Run(ctx context.Context) error {
 		if d.onCycle != nil {
 			d.onCycle(status)
 		}
-		d.scheduleNext(status)
-		timer := time.NewTimer(d.nextDelay(status.State))
+		delay := d.scheduleNext(status)
+		timer := time.NewTimer(delay)
 		select {
 		case <-ctx.Done():
 			timer.Stop()
@@ -67,7 +67,7 @@ func (d *Daemon) shutdown(runStarted time.Time, ctx context.Context) {
 	)
 }
 
-func (d *Daemon) scheduleNext(status plugin.Status) {
+func (d *Daemon) scheduleNext(status plugin.Status) time.Duration {
 	delay := d.nextDelay(status.State)
 	multiplier := 1 << uint(min(d.failures, 4))
 	if status.State != plugin.StateLoginFailed && status.State != plugin.StateCaptchaRequired {
@@ -84,6 +84,7 @@ func (d *Daemon) scheduleNext(status plugin.Status) {
 		"failures", d.failures,
 		"next_check_at", time.Now().Add(delay).Format(time.RFC3339),
 	)
+	return delay
 }
 
 // Once performs a single cycle and leaves the status marked not running.
