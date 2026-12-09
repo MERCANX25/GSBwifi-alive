@@ -1,10 +1,11 @@
 # Bu eklenti tek başına çalışabildiği gibi NerveDispatch eklenti sistemiyle de uyumludur.
+# config_schema anahtarları ortam değişkeni adıdır; NerveDispatch bunları süreç ortamına verir.
 schema_version: 1
 id: gsbwifi-alive
 name: GSBWIFI Alive
 version: 0.1.1
 description: "GSBWIFI captive portal otomatik giriş ve oturum koruma aracı"
-platforms: [linux, windows, darwin]
+platforms: [linux]  # windows, darwin gerçek cihaz testinden sonra eklenir
 
 run:
   linux: ["./gsbwifi-alive", "run"]
@@ -25,39 +26,43 @@ config_schema:
     secret: true
     required: true
     label: "GSBWIFI Şifre"
-  target_ssid:
+  GSBWIFI_TARGET_SSID:
     type: string
     default: ""
     label: "Hedef Wi-Fi SSID (İsteğe Bağlı Filtre)"
-  check_interval:
+  GSBWIFI_CHECK_INTERVAL:
     type: integer
     default: 60
     min: 5
     label: "Kontrol Aralığı (sn)"
-  login_url:
+  GSBWIFI_LOGIN_URL:
     type: string
     default: "https://wifi.gsb.gov.tr/j_spring_security_check"
     label: "Portal Giriş URL"
-  logout_url:
+  GSBWIFI_LOGOUT_URL:
     type: string
     default: "https://wifi.gsb.gov.tr/logout"
     label: "Portal Çıkış URL"
-  test_url:
+  GSBWIFI_TEST_URL:
     type: string
     default: "http://connectivitycheck.gstatic.com/generate_204"
     label: "Bağlantı Test URL"
-  username_field:
+  GSBWIFI_USERNAME_FIELD:
     type: string
     default: "j_username"
     label: "Kullanıcı Adı Form Alanı"
-  password_field:
+  GSBWIFI_PASSWORD_FIELD:
     type: string
     default: "j_password"
     label: "Şifre Form Alanı"
-  success_text:
+  GSBWIFI_SUCCESS_TEXT:
     type: string
     default: "giriş başarılı"
     label: "Başarı Yanıt Metni"
+  GSBWIFI_LOG_LEVEL:
+    type: string
+    default: "info"
+    label: "Log Seviyesi"
 
 actions:
   - id: login-now
@@ -68,7 +73,7 @@ actions:
     cmd: ["./gsbwifi-alive", "logout"]
   - id: export-logs
     label: "Destek Log Paketi Oluştur"
-    cmd: ["./gsbwifi-alive", "logs", "--export", "--redact-level", "standard"]
+    cmd: ["./gsbwifi-alive", "logs", "--export", "--yes", "--redact-level", "standard"]
 
 integrations:
   nervedispatch:

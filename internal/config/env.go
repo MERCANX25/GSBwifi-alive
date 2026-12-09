@@ -74,6 +74,26 @@ func environMap(environ []string) map[string]string {
 	return values
 }
 
+// KnownEnvKeys lists every GSBWIFI_* environment variable that Load applies.
+// plugin.yaml must use exactly these names so NerveDispatch writes settings the
+// program actually reads.
+func KnownEnvKeys() []string {
+	return []string{
+		"GSBWIFI_TC_KIMLIK",
+		"GSBWIFI_SIFRE",
+		"GSBWIFI_TARGET_SSID",
+		"GSBWIFI_CHECK_INTERVAL",
+		"GSBWIFI_LOGIN_URL",
+		"GSBWIFI_LOGOUT_URL",
+		"GSBWIFI_TEST_URL",
+		"GSBWIFI_USERNAME_FIELD",
+		"GSBWIFI_PASSWORD_FIELD",
+		"GSBWIFI_SUCCESS_TEXT",
+		"GSBWIFI_LOG_LEVEL",
+		"GSBWIFI_CONFIG",
+	}
+}
+
 // applyKey applies one GSBWIFI_* setting to cfg.
 func applyKey(cfg *Config, key, value string) error {
 	if !strings.HasPrefix(key, envPrefix) {

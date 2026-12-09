@@ -64,6 +64,11 @@ func cmdLogs(args []string, stdout, stderr io.Writer) int {
 		return exitOK
 	}
 
+	if !*yes && !stdinIsTerminal() {
+		fmt.Fprintln(stderr, "Etkileşimsiz ortamda onay için --yes gerekir")
+		return exitError
+	}
+
 	summary := exportSummary(cfg, paths)
 	literals := exportLiterals(cfg)
 	created, err := logx.Export(logx.ExportOptions{

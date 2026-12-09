@@ -221,6 +221,34 @@ func TestRunRefusesWhenAnotherInstanceHoldsLock(t *testing.T) {
 	}
 }
 
+func TestLogsExportRequiresYesInNonInteractiveShell(t *testing.T) {
+	isolateEnvironment(t)
+	var stdout, stderr bytes.Buffer
+	code := run([]string{"logs", "--export"}, &stdout, &stderr)
+	if code != exitError {
+		t.Fatalf("expected exit 1, got %d", code)
+	}
+	if !strings.Contains(stderr.String(), "--yes") {
+		t.Fatalf("unexpected stderr: %s", stderr.String())
+	}
+	if stdout.Len() != 0 {
+		t.Fatalf("preview must not be printed, got %q", stdout.String())
+	}
+}
+
+func TestLogsExportWithYesWritesBundle(t *testing.T) {
+	isolateEnvironment(t)
+	out := filepath.Join(t.TempDir(), "support.zip")
+	var stdout, stderr bytes.Buffer
+	code := run([]string{"logs", "--export", "--yes", "--out", out}, &stdout, &stderr)
+	if code != exitOK {
+		t.Fatalf("expected exit 0, got %d: %s", code, stderr.String())
+	}
+	if _, err := os.Stat(out); err != nil {
+		t.Fatalf("support bundle missing: %v", err)
+	}
+}
+
 func TestOnceInvalidConfig(t *testing.T) {
 	configHome, _ := isolateEnvironment(t)
 	configDir := filepath.Join(configHome, "gsbwifi-alive")
