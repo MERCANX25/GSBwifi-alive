@@ -9,7 +9,7 @@
 | **License**  | MIT                                                                             |
 | **Created**  | 2026-12-08                                                                      |
 | **Updated**  | 2026-12-09                                                                      |
-| **Stack**    | Go 1.24, `gopkg.in/yaml.v3`, `golang.org/x/term`, `CGO_ENABLED=0`             |
+| **Stack**    | Go 1.25, `gopkg.in/yaml.v3`, `golang.org/x/term`, `CGO_ENABLED=0`             |
 | **Platform** | Linux, macOS, Windows                                                           |
 | **Status**   | Active Development                                                              |
 | **Template** | [mfmx-project-conventions](https://github.com/Mefamex/mfmx-project-conventions) |
@@ -40,7 +40,7 @@ Each cycle checks the configured connectivity endpoint. A matching redirect to t
 ## 3. Tech Stack and Requirements
 
 - Released binaries need no Go, account, administrator rights, or extra runtime. Builds use `CGO_ENABLED=0` for Linux, macOS, and Windows on AMD64 and ARM64.
-- Source builds require Go 1.24+. `Makefile`, `.goreleaser.yaml`, and `scripts/build.sh` provide local build paths; `scripts/build.sh` is not needed when using a release archive.
+- Source builds require Go 1.25+. `Makefile`, `.goreleaser.yaml`, and `scripts/build.sh` provide local build paths; `scripts/build.sh` is not needed when using a release archive.
 - A terminal is required for interactive setup. Non-interactive runs need `GSBWIFI_TC_KIMLIK`, `GSBWIFI_SIFRE`, or pre-saved credentials; passwords can also be piped with `--password-stdin`.
 - Optional location permission can improve SSID reading on Windows 11 (24H2+), macOS 14+, or macOS 15+. SSID reading is not needed for basic portal detection. Disable randomized MAC on portal Wi-Fi. Disable `sudo`; none is used.
 
