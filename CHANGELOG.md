@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+
+- **Daemon diagnostic logging:** added `cycle_id`, `cycle_seq`, `phase`, `duration_ms`, `check_duration_ms`, `login_duration_ms`, `verify_duration_ms`, `cycle_duration_ms`, `check_status`, `verify_status`, `check_error_code`, `check_reason`, `verify_error_code`, `verify_reason`, `reason`, `http_status`, `portal_host`, `location_host`, `current_ssid`, `target_ssid`, `on_target_network`, `backoff`, `failures`, `next_check_at`, `next_cycle`, `state`, `error_code`, `last_error`; run/once/check/logout lifecycle logs; safe `portal.ReasonOf`, `portal.HTTPStatusOf`, `safeReason`, `safeOSReason`; raw transport/server errors are not emitted.
+- **`logs inspect`:** local + single-file + rotated analysis; human + JSON; `--file`, `--component`, `--phase`, `--error-code`, `--level`, `--recent`, `--max-bytes`; problem localization, top repeated issues, recommendations, error/reason explanations; obvious secret + T.C. Kimlik scrub; safe `Sanitize`.
+- **`docs/LOGGING.md`:** complete log schema, phases, common problems, diagnosis workflow, safe sharing, source pointers.
+
 ## 2026-12-09 | v0.1.1 | Modular CLI, safer settings, launchers
 
 ### Changed

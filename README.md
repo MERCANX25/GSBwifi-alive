@@ -340,8 +340,16 @@ export WIFISENTINEL_PORTAL_HELPER_STATUS_CMD="gsbwifi-alive status --json"
 gsbwifi-alive check --log-level debug
 gsbwifi-alive once --log-level debug
 gsbwifi-alive logs --tail 100
-gsbwifi-alive logs --export --redact-level standard
+gsbwifi-alive logs inspect
+gsbwifi-alive logs inspect --file gsbwifi-alive.log
+gsbwifi-alive logs inspect --json
+gsbwifi-alive logs inspect --error-code invalid_credentials
+gsbwifi-alive logs inspect --component daemon --phase login
+gsbwifi-alive logs inspect --file /paylasilan/gsbwifi-alive.log
+# paylaşım için: gsbwifi-alive logs --export --redact-level standard
 ```
+
+Ayrıntılı alan haritası, sorun kodları + safe `reason`, `cycle_id`, `phase`, log teşhisi ve güvenli paylaşım için [`docs/LOGGING.md`](./docs/LOGGING.md).
 - `logs --export` son logları, OS/sürüm bilgisini ve maskelenmiş yapılandırma özetini toplar; paket oluşturulmadan önce anonimleştirilmiş önizleme gösterilir ve onay istenir (`--yes` ile atlanır).
   - `--redact-level standard`: Dışa aktarım başına rastgele tuz ile deterministik kısa karma (`[redacted:7f3a]`). Aynı paket içinde korelasyon korunur, farklı paketler arasında eşleştirme yapılamaz.
   - `--redact-level strict`: Her hassas değer `***`.

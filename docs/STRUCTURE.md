@@ -43,6 +43,7 @@
 - `internal/cli/logout.go` # logout + status update + log-level.
 - `internal/cli/paths.go` # `paths`, `paths --json`.
 - `internal/cli/logs.go` # `logs`, export, anonymization plumbing.
+- `internal/cli/logs_inspect.go` # `logs inspect`, `--file`, `--json`, filters, rotated reading.
 - `internal/cli/config.go` # `config` / `settings` dispatch + scenario help.
 - `internal/cli/config_set.go` # `set`, credential prompts, flags, `.env` update.
 - `internal/cli/config_show.go` # `show`, masked status + validation + next steps.
@@ -60,6 +61,8 @@
 - `internal/logx/secret.go` # `Secret`, T.C. Kimlik masking, sensitive attr redaction.
 - `internal/logx/rotate.go` # `5 MB × 5` rotation.
 - `internal/logx/export.go` # `logs --export`, strict/standard anonymization.
+- `internal/logx/analyze.go` # `logs inspect`, log parsing, problem localization, recommendations, safe scrub.
+- `docs/LOGGING.md` # log schema, phases, error/reason map, diagnostic + safe sharing guide.
 - `internal/plugin/status.go` # canonical status JSON.
 - `internal/plugin/paths.go` # canonical paths JSON.
 - `plugin.yaml` # NerveDispatch plugin manifest.
