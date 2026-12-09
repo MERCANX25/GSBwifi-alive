@@ -10,8 +10,12 @@ permissions:
 
 jobs:
   test:
-    name: test
-    runs-on: ubuntu-latest
+    name: test ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
@@ -19,6 +23,8 @@ jobs:
           go-version-file: go.mod
           cache: true
       - name: gofmt
+        if: runner.os == 'Linux'
+        shell: bash
         run: |
           unformatted="$(gofmt -l .)"
           if [ -n "$unformatted" ]; then
@@ -27,8 +33,16 @@ jobs:
           fi
       - name: go vet
         run: go vet ./...
+      - name: go test
+        run: go test ./...
       - name: go test -race
+        if: runner.os == 'Linux'
         run: go test -race ./...
+      - name: cross vet
+        if: runner.os == 'Linux'
+        run: |
+          GOOS=windows go vet ./...
+          GOOS=darwin go vet ./...
 
   build:
     name: build ${{ matrix.goos }}/${{ matrix.goarch }}
