@@ -8,11 +8,13 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strconv"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/Mefamex/GSBwifi-alive/internal/config"
 	"github.com/Mefamex/GSBwifi-alive/internal/plugin"
 	"github.com/Mefamex/GSBwifi-alive/internal/portal"
 )
@@ -38,6 +40,11 @@ func validTestTC() string {
 	return b.String()
 }
 
+// isolateEnvironment points every platform's path variables into a temporary
+// directory. The returned homes satisfy
+// filepath.Join(home, "gsbwifi-alive") == the directory the app resolves on
+// the current OS (XDG on Linux, APPDATA/LOCALAPPDATA on Windows,
+// ~/Library/Application Support on macOS, where config and state share a dir).
 func isolateEnvironment(t *testing.T) (configHome, stateHome string) {
 	t.Helper()
 	root := t.TempDir()
@@ -45,11 +52,29 @@ func isolateEnvironment(t *testing.T) (configHome, stateHome string) {
 	stateHome = filepath.Join(root, "state")
 	t.Setenv("XDG_CONFIG_HOME", configHome)
 	t.Setenv("XDG_STATE_HOME", stateHome)
+	t.Setenv("APPDATA", configHome)
+	t.Setenv("LOCALAPPDATA", stateHome)
 	t.Setenv("HOME", root)
+	t.Setenv("USERPROFILE", root)
 	t.Setenv("GSBWIFI_CONFIG", "")
 	t.Setenv("GSBWIFI_TC_KIMLIK", "")
 	t.Setenv("GSBWIFI_SIFRE", "")
+	if runtime.GOOS == "darwin" {
+		support := filepath.Join(root, "Library", "Application Support")
+		return support, support
+	}
 	return configHome, stateHome
+}
+
+// isolatedLogDir returns the log directory the app resolves inside an
+// isolateEnvironment sandbox.
+func isolatedLogDir(t *testing.T) string {
+	t.Helper()
+	paths, err := config.DefaultPaths()
+	if err != nil {
+		t.Fatal(err)
+	}
+	return paths.LogDir
 }
 
 func TestVersionCommand(t *testing.T) {
@@ -295,7 +320,7 @@ func TestLogsExportWithYesWritesBundle(t *testing.T) {
 }
 
 func TestOnceConsoleLoggingRequiresVerbose(t *testing.T) {
-	configHome, stateHome := isolateEnvironment(t)
+	configHome, _ := isolateEnvironment(t)
 	_ = os.Unsetenv("GSBWIFI_TC_KIMLIK")
 	_ = os.Unsetenv("GSBWIFI_SIFRE")
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
@@ -323,7 +348,7 @@ func TestOnceConsoleLoggingRequiresVerbose(t *testing.T) {
 	if strings.Contains(stderr.String(), "level=INFO") {
 		t.Fatalf("INFO must stay off the console by default: %s", stderr.String())
 	}
-	logPath := filepath.Join(stateHome, "gsbwifi-alive", "logs", "gsbwifi-alive.log")
+	logPath := filepath.Join(isolatedLogDir(t), "gsbwifi-alive.log")
 	data, err := os.ReadFile(logPath)
 	if err != nil {
 		t.Fatalf("log file missing: %v", err)

@@ -142,7 +142,7 @@ Linux `systemd --user`, `ExecStart=%h/.local/bin/gsbwifi-alive run`, `Restart=on
 - [`internal/`](./internal/): `cli`, `config`, `daemon`, `fsutil`, `logx`, `netinfo`, `plugin`, `portal`.
 - [`launchers/`](./launchers/); [`scripts/`](./scripts/); [`scripts/build.sh`](./scripts/build.sh).
 - [`docs/`](./docs/): `TODO`, `TODO.DONE`, `NOTES`, `STRUCTURE`, `LOGGING`.
-- [`dist/`](./dist/); [`config.example.yaml`](./config.example.yaml); [`.env.example`](./.env.example).
+- `dist/`; [`config.example.yaml`](./config.example.yaml); [`.env.example`](./.env.example).
 - [`plugin.yaml`](./plugin.yaml); [`Makefile`](./Makefile); [`CHANGELOG.md`](./CHANGELOG.md); [`LICENSE`](./LICENSE); [`plan.md`](./plan.md).
 - [`README.md`](./README.md); [`README.tr.md`](./README.tr.md); [`.gitignore`](./.gitignore); [`.gitattributes`](./.gitattributes); [`.githooks/`](./.githooks/); [`.github/`](./.github/); [`.goreleaser.yaml`](./.goreleaser.yaml).
 - [`go.mod`](./go.mod); [`go.sum`](./go.sum); `.gitignore`; binary commit edilmez.

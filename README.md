@@ -143,7 +143,7 @@ Start at [`docs/STRUCTURE.md`](./docs/STRUCTURE.md). Root-level:
 - [`launchers/`](./launchers/) Windows, macOS, Linux double-click files.
 - [`scripts/`](./scripts/) reproducible build helpers; [`scripts/build.sh`](./scripts/build.sh).
 - [`docs/`](./docs/) `TODO`, `TODO.DONE`, `NOTES`, `STRUCTURE`, `LOGGING`, working notes.
-- [`dist/`](./dist/) generated artifacts, not tracked; [`config.example.yaml`](./config.example.yaml); [`.env.example`](./.env.example).
+- `dist/` generated artifacts, not tracked; [`config.example.yaml`](./config.example.yaml); [`.env.example`](./.env.example).
 - [`plugin.yaml`](./plugin.yaml); [`Makefile`](./Makefile); [`CHANGELOG.md`](./CHANGELOG.md); [`LICENSE`](./LICENSE); [`plan.md`](./plan.md).
 - [`README.md`](./README.md); [`README.tr.md`](./README.tr.md); [`.gitignore`](./.gitignore); [`.gitattributes`](./.gitattributes); [`.githooks/`](./.githooks/); [`.github/`](./.github/); [`.goreleaser.yaml`](./.goreleaser.yaml).
 - [`go.mod`](./go.mod); [`go.sum`](./go.sum); root `.gitignore` rules; generated binary output is not committed.

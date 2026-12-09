@@ -33,10 +33,12 @@ func TestSetCredentialsNonTerminalSingleLineError(t *testing.T) {
 	}
 	t.Cleanup(func() { _ = file.Close() })
 
-	root := t.TempDir()
+	// Keep the config inside the isolated default directory so the Windows
+	// "outside %APPDATA%" ACL warning does not precede the error line.
+	configHome, _ := isolateEnvironment(t)
 	var stdout, stderr bytes.Buffer
 	code := setCredentials(
-		[]string{"--config", filepath.Join(root, "config.yaml")},
+		[]string{"--config", filepath.Join(configHome, "gsbwifi-alive", "config.yaml")},
 		file, &stdout, &stderr,
 	)
 	if code != exitError {

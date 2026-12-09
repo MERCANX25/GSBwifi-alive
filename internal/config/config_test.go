@@ -3,6 +3,7 @@ package config
 import (
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -73,10 +74,10 @@ func TestResolvePathsLinuxDefaults(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if paths.ConfigDir != "/tmp/u/alice/.config/gsbwifi-alive" {
+	if paths.ConfigDir != filepath.FromSlash("/tmp/u/alice/.config/gsbwifi-alive") {
 		t.Fatalf("unexpected config dir: %s", paths.ConfigDir)
 	}
-	if paths.StateDir != "/tmp/u/alice/.local/state/gsbwifi-alive" {
+	if paths.StateDir != filepath.FromSlash("/tmp/u/alice/.local/state/gsbwifi-alive") {
 		t.Fatalf("unexpected state dir: %s", paths.StateDir)
 	}
 }
@@ -88,10 +89,10 @@ func TestResolvePathsDarwin(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if paths.ConfigDir != "/tmp/u/alice/Library/Application Support/gsbwifi-alive" {
+	if paths.ConfigDir != filepath.FromSlash("/tmp/u/alice/Library/Application Support/gsbwifi-alive") {
 		t.Fatalf("unexpected config dir: %s", paths.ConfigDir)
 	}
-	if paths.LogDir != "/tmp/u/alice/Library/Logs/gsbwifi-alive" {
+	if paths.LogDir != filepath.FromSlash("/tmp/u/alice/Library/Logs/gsbwifi-alive") {
 		t.Fatalf("unexpected log dir: %s", paths.LogDir)
 	}
 }
@@ -251,6 +252,9 @@ func TestSecretsAndWarnings(t *testing.T) {
 	secrets := cfg.Secrets()
 	if len(secrets) != 2 {
 		t.Fatalf("expected two secrets, got %v", secrets)
+	}
+	if runtime.GOOS == "windows" {
+		return // permission bits are not ACLs; Windows warnings live in internal/cli.
 	}
 	if warnings := cfg.Warnings(); len(warnings) != 1 || !strings.Contains(warnings[0], "readable by other users") {
 		t.Fatalf("expected permission warning, got %v", warnings)
