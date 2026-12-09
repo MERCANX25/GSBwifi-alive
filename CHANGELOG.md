@@ -1,6 +1,22 @@
 # Changelog
 
-## Unreleased
+## 2026-12-09 | v0.1.2 | Safer login, honest status, double-click setup
+
+### Security
+
+- **Hidden password input :** first-run and `settings set` no longer echo the password on screen.
+- **No account lockout loop :** after `invalid_credentials` automatic login stops until the credentials change or the program restarts.
+- **Correct login result :** a same-host redirect after login is no longer treated as success.
+
+### Changed
+
+- **Honest `status --json` :** stale state is reported as `disconnected` with `stale: true` instead of an old `login_failed`/`login_in_progress`.
+- **Single instance and faster retry :** one running process per user; shorter check interval while offline.
+- **Console :** only warnings and a human summary on screen; full log in the file (`--verbose` for everything).
+- **Modular code :** daemon cycle, `check` and shared setup split into smaller files; one atomic file writer.
+- **Docs :** README rewritten (English + Turkish), conventions files, decisions recorded in `docs/ASK.md`.
+
+## Earlier unreleased (now part of v0.1.2)
 
 ### Changed
 
