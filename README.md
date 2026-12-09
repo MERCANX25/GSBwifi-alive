@@ -329,6 +329,8 @@ export WIFISENTINEL_PORTAL_HELPER_STATUS_CMD="gsbwifi-alive status --json"
 
 `wifiSentinel` `login_in_progress` / `portal_login_needed` görürse lütuf süresini uzatır; `captcha_required` / `login_failed` görürse beklemeden failover veya `PORTAL_BLOCKED` kararı verebilir.
 
+Bağlantı yokken 10 saniyede bir kontrol edilir; böylece wifiSentinel'in 75 saniyelik lütuf süresi içinde giriş tamamlanır.
+
 ## Loglar, KVKK ve destek paketi
 
 - Loglar platform standardındaki log dizinine yazılır: dosya başına **5 MB**, en fazla **5 dosya**.

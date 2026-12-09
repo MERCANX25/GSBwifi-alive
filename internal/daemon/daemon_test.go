@@ -306,6 +306,21 @@ func TestOnceSkipStateWriteKeepsDaemonState(t *testing.T) {
 	}
 }
 
+func TestNextDelayFastPollWhenDisconnected(t *testing.T) {
+	runner, _ := newTestDaemon(t, &fakePortal{}, nil, "")
+	runner.cfg.CheckInterval = 60 * time.Second
+	if got := runner.nextDelay(plugin.StateConnected); got != 60*time.Second {
+		t.Fatalf("connected delay = %v, want 60s", got)
+	}
+	if got := runner.nextDelay(plugin.StateDisconnected); got != 10*time.Second {
+		t.Fatalf("disconnected delay = %v, want 10s", got)
+	}
+	runner.cfg.CheckInterval = 5 * time.Second
+	if got := runner.nextDelay(plugin.StateDisconnected); got != 5*time.Second {
+		t.Fatalf("short interval delay = %v, want 5s", got)
+	}
+}
+
 func TestNextDelayResetsAfterSuccess(t *testing.T) {
 	fake := &fakePortal{}
 	runner, _ := newTestDaemon(t, fake, nil, "")

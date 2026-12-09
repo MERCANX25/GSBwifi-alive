@@ -123,6 +123,9 @@ func (d *Daemon) Status() plugin.Status {
 // automatic login attempts stop until the process restarts.
 const captchaStopAfter = 3
 
+// fastPollInterval is used while disconnected so the portal is noticed quickly.
+const fastPollInterval = 10 * time.Second
+
 // currentCredentialKey identifies the credentials in use, including the .env
 // modification time so that edits are detected even when values repeat.
 func (d *Daemon) currentCredentialKey() string {
@@ -680,6 +683,14 @@ func (d *Daemon) nextDelay(state string) time.Duration {
 		return 15 * time.Minute
 	}
 	switch state {
+	case plugin.StateDisconnected:
+		// Poll quickly while offline so a fresh portal association is noticed
+		// before wifiSentinel's portal grace window expires.
+		d.failures = 0
+		if base > fastPollInterval {
+			return fastPollInterval
+		}
+		return base
 	case plugin.StateCaptchaRequired, plugin.StateLoginFailed:
 		d.failures++
 		multiplier := 1 << uint(min(d.failures, 4))
