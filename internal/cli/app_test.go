@@ -316,7 +316,7 @@ func TestOnceInvalidConfig(t *testing.T) {
 	if code != exitError {
 		t.Fatalf("expected exit 1, got %d", code)
 	}
-	if !strings.Contains(stderr.String(), "invalid configuration") {
+	if !strings.Contains(stderr.String(), "yapılandırma geçersiz") {
 		t.Fatalf("unexpected stderr: %s", stderr.String())
 	}
 }

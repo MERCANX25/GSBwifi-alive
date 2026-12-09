@@ -14,7 +14,7 @@ import (
 func cmdStatus(args []string, stdout, stderr io.Writer) int {
 	fs := newFlagSet("status", stderr)
 	configPath := addConfigFlag(fs)
-	asJSON := fs.Bool("json", false, "print JSON status")
+	asJSON := fs.Bool("json", false, "JSON durum yazdır")
 	if err := fs.Parse(args); err != nil {
 		return flagExit(err)
 	}
@@ -74,14 +74,8 @@ func cmdStatus(args []string, stdout, stderr io.Writer) int {
 }
 
 func printStatus(w io.Writer, status plugin.Status) {
-	internet := "hayır"
-	if status.Details.InternetOnline {
-		internet = "evet"
-	}
-	running := "hayır"
-	if status.Running {
-		running = "evet"
-	}
+	internet := yesNo(status.Details.InternetOnline)
+	running := yesNo(status.Running)
 	target := status.Details.TargetSSID
 	if target == "" {
 		target = "(filtre yok)"
@@ -103,6 +97,13 @@ func printStatus(w io.Writer, status plugin.Status) {
 	if status.Details.Stale {
 		fmt.Fprintln(w, "Son bilgi bayat (gsbwifi-alive çalışmıyor). Başlatmak için: gsbwifi-alive run")
 	}
+}
+
+func yesNo(value bool) string {
+	if value {
+		return "evet"
+	}
+	return "hayır"
 }
 
 func statusExitCode(status plugin.Status) int {

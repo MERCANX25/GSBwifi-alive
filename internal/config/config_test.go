@@ -215,11 +215,11 @@ func TestValidate(t *testing.T) {
 		mutate func(*Config)
 		want   string
 	}{
-		{"tc placeholder", func(c *Config) { c.Credentials.TCKimlik = "BURAYA_TC_YAZIN" }, "GSBWIFI_TC_KIMLIK is not configured"},
-		{"tc checksum", func(c *Config) { c.Credentials.TCKimlik = invalidTC }, "valid 11-digit"},
-		{"password placeholder", func(c *Config) { c.Credentials.Sifre = "BURAYA_SIFRE_YAZIN" }, "GSBWIFI_SIFRE is not configured"},
+		{"tc placeholder", func(c *Config) { c.Credentials.TCKimlik = "BURAYA_TC_YAZIN" }, "GSBWIFI_TC_KIMLIK ayarlı değil"},
+		{"tc checksum", func(c *Config) { c.Credentials.TCKimlik = invalidTC }, "11 haneli geçerli"},
+		{"password placeholder", func(c *Config) { c.Credentials.Sifre = "BURAYA_SIFRE_YAZIN" }, "GSBWIFI_SIFRE ayarlı değil"},
 		{"interval", func(c *Config) { c.CheckInterval = 4 * time.Second }, "check_interval"},
-		{"http login", func(c *Config) { c.Portal.LoginURL = "http://wifi.gsb.gov.tr/login" }, "must use https"},
+		{"http login", func(c *Config) { c.Portal.LoginURL = "http://wifi.gsb.gov.tr/login" }, "https kullanmalı"},
 		{"bad test url", func(c *Config) { c.Portal.TestURL = "not a url" }, "portal.test_url"},
 		{"empty field", func(c *Config) { c.Portal.UsernameField = " " }, "username_field"},
 	}

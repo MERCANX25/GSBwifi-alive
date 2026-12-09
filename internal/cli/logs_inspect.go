@@ -15,7 +15,7 @@ func cmdLogsInspect(args []string, stdout, stderr io.Writer) int {
 	fs := newFlagSet("logs inspect", stderr)
 	configPath := addConfigFlag(fs)
 	filePath := fs.String("file", "", "tek bir log dosyası veya rotated aktif log yolu")
-	asJSON := fs.Bool("json", false, "machine-readable JSON report")
+	asJSON := fs.Bool("json", false, "makine okunur JSON raporu")
 	recent := fs.Int("recent", 50, "gösterilecek son sorun sayısı")
 	maxBytes := fs.Int64("max-bytes", 10*1024*1024, "okunacak en fazla byte")
 	component := fs.String("component", "", "yalnızca component (run, daemon, check, once, logout...)")

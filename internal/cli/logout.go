@@ -14,7 +14,7 @@ func cmdLogout(args []string, stdout, stderr io.Writer) int {
 	logoutStarted := time.Now()
 	fs := newFlagSet("logout", stderr)
 	configPath := addConfigFlag(fs)
-	logLevel := fs.String("log-level", "", "log level (debug, info, warn, error)")
+	logLevel := fs.String("log-level", "", "log seviyesi (debug, info, warn, error)")
 	if err := fs.Parse(args); err != nil {
 		return flagExit(err)
 	}

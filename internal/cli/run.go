@@ -21,7 +21,7 @@ func cmdRun(args []string, stdout, stderr io.Writer) int {
 	runStarted := time.Now()
 	fs := newFlagSet("run", stderr)
 	configPath := addConfigFlag(fs)
-	logLevel := fs.String("log-level", "", "log level (debug, info, warn, error)")
+	logLevel := fs.String("log-level", "", "log seviyesi (debug, info, warn, error)")
 	if err := fs.Parse(args); err != nil {
 		return flagExit(err)
 	}

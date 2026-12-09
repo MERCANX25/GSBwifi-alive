@@ -260,16 +260,16 @@ func (c *Config) Validate() error {
 
 	if !logx.ValidTC(c.Credentials.TCKimlik) {
 		if isPlaceholder(c.Credentials.TCKimlik) {
-			problems = append(problems, "GSBWIFI_TC_KIMLIK is not configured; set it in config_dir/.env or export it")
+			problems = append(problems, "GSBWIFI_TC_KIMLIK ayarlı değil. Ayarlamak için: gsbwifi-alive settings set")
 		} else {
-			problems = append(problems, "GSBWIFI_TC_KIMLIK must be a valid 11-digit T.C. Kimlik No")
+			problems = append(problems, "GSBWIFI_TC_KIMLIK 11 haneli geçerli bir T.C. Kimlik No olmalı. Düzeltmek için: gsbwifi-alive settings set")
 		}
 	}
 	if isPlaceholder(c.Credentials.Sifre) {
-		problems = append(problems, "GSBWIFI_SIFRE is not configured; set it in config_dir/.env or export it")
+		problems = append(problems, "GSBWIFI_SIFRE ayarlı değil. Ayarlamak için: gsbwifi-alive settings set")
 	}
 	if c.CheckInterval < MinCheckInterval {
-		problems = append(problems, fmt.Sprintf("check_interval must be at least %d seconds", int(MinCheckInterval/time.Second)))
+		problems = append(problems, fmt.Sprintf("check_interval en az %d saniye olmalı. Düzeltmek için: gsbwifi-alive settings init", int(MinCheckInterval/time.Second)))
 	}
 	if err := validateURL("portal.login_url", c.Portal.LoginURL, true); err != nil {
 		problems = append(problems, err.Error())
@@ -281,43 +281,43 @@ func (c *Config) Validate() error {
 		problems = append(problems, err.Error())
 	}
 	if strings.TrimSpace(c.Portal.UsernameField) == "" {
-		problems = append(problems, "portal.username_field must not be empty")
+		problems = append(problems, "portal.username_field boş olmamalı. Düzeltmek için: gsbwifi-alive settings init")
 	}
 	if strings.TrimSpace(c.Portal.PasswordField) == "" {
-		problems = append(problems, "portal.password_field must not be empty")
+		problems = append(problems, "portal.password_field boş olmamalı. Düzeltmek için: gsbwifi-alive settings init")
 	}
 	if strings.TrimSpace(c.Portal.SuccessText) == "" {
-		problems = append(problems, "portal.success_text must not be empty")
+		problems = append(problems, "portal.success_text boş olmamalı. Düzeltmek için: gsbwifi-alive settings init")
 	}
 	switch strings.ToLower(strings.TrimSpace(c.LogLevel)) {
 	case "", "debug", "info", "warn", "warning", "error":
 		// ok
 	default:
-		problems = append(problems, fmt.Sprintf("log_level must be one of debug, info, warn, error (got %q)", c.LogLevel))
+		problems = append(problems, fmt.Sprintf("log_level debug, info, warn veya error olmalı (gelen: %q). Düzeltmek için: gsbwifi-alive settings init", c.LogLevel))
 	}
 
 	if len(problems) > 0 {
-		return fmt.Errorf("invalid configuration:\n- %s", strings.Join(problems, "\n- "))
+		return fmt.Errorf("yapılandırma geçersiz:\n- %s", strings.Join(problems, "\n- "))
 	}
 	return nil
 }
 
 func validateURL(name, raw string, requireHTTPS bool) error {
 	if strings.TrimSpace(raw) == "" {
-		return fmt.Errorf("%s must not be empty", name)
+		return fmt.Errorf("%s boş olmamalı. Düzeltmek için: gsbwifi-alive settings init", name)
 	}
 	parsed, err := url.Parse(raw)
 	if err != nil {
-		return fmt.Errorf("%s is not a valid URL: %w", name, err)
+		return fmt.Errorf("%s geçerli bir URL değil: %w. Düzeltmek için: gsbwifi-alive settings init", name, err)
 	}
 	if parsed.Scheme != "http" && parsed.Scheme != "https" {
-		return fmt.Errorf("%s must use http or https", name)
+		return fmt.Errorf("%s http veya https kullanmalı. Düzeltmek için: gsbwifi-alive settings init", name)
 	}
 	if parsed.Host == "" {
-		return fmt.Errorf("%s must include a host", name)
+		return fmt.Errorf("%s bir sunucu adı içermeli. Düzeltmek için: gsbwifi-alive settings init", name)
 	}
 	if requireHTTPS && parsed.Scheme != "https" {
-		return fmt.Errorf("%s must use https: credentials are never sent over plaintext", name)
+		return fmt.Errorf("%s https kullanmalı: kimlik bilgileri düz metin gönderilmez. Düzeltmek için: gsbwifi-alive settings init", name)
 	}
 	return nil
 }

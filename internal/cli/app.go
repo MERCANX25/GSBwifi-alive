@@ -87,18 +87,18 @@ func runLegacy(args []string, stdout, stderr io.Writer) int {
 
 	var daemonFlag, onceFlag, statusFlag, logoutFlag, versionFlag bool
 	var configPath string
-	fs.BoolVar(&daemonFlag, "daemon", false, "run as daemon")
-	fs.BoolVar(&daemonFlag, "d", false, "run as daemon")
-	fs.BoolVar(&onceFlag, "once", false, "run a single check")
-	fs.BoolVar(&onceFlag, "o", false, "run a single check")
-	fs.BoolVar(&statusFlag, "status", false, "show status")
-	fs.BoolVar(&statusFlag, "s", false, "show status")
-	fs.BoolVar(&logoutFlag, "logout", false, "log out")
-	fs.BoolVar(&logoutFlag, "l", false, "log out")
-	fs.BoolVar(&versionFlag, "version", false, "print version")
-	fs.BoolVar(&versionFlag, "V", false, "print version")
-	fs.StringVar(&configPath, "config", "", "path to config.yaml")
-	fs.StringVar(&configPath, "c", "", "path to config.yaml")
+	fs.BoolVar(&daemonFlag, "daemon", false, "arka planda çalıştır")
+	fs.BoolVar(&daemonFlag, "d", false, "arka planda çalıştır")
+	fs.BoolVar(&onceFlag, "once", false, "tek kontrol yap")
+	fs.BoolVar(&onceFlag, "o", false, "tek kontrol yap")
+	fs.BoolVar(&statusFlag, "status", false, "durumu göster")
+	fs.BoolVar(&statusFlag, "s", false, "durumu göster")
+	fs.BoolVar(&logoutFlag, "logout", false, "oturumu kapat")
+	fs.BoolVar(&logoutFlag, "l", false, "oturumu kapat")
+	fs.BoolVar(&versionFlag, "version", false, "sürümü yazdır")
+	fs.BoolVar(&versionFlag, "V", false, "sürümü yazdır")
+	fs.StringVar(&configPath, "config", "", "config.yaml yolu")
+	fs.StringVar(&configPath, "c", "", "config.yaml yolu")
 
 	if err := fs.Parse(args); err != nil {
 		return flagExit(err)

@@ -10,7 +10,7 @@ import (
 func cmdPaths(args []string, stdout, stderr io.Writer) int {
 	fs := newFlagSet("paths", stderr)
 	configPath := addConfigFlag(fs)
-	asJSON := fs.Bool("json", false, "print JSON paths")
+	asJSON := fs.Bool("json", false, "JSON yolları yazdır")
 	if err := fs.Parse(args); err != nil {
 		return flagExit(err)
 	}

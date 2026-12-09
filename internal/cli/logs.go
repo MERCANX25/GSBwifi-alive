@@ -24,11 +24,11 @@ func cmdLogs(args []string, stdout, stderr io.Writer) int {
 	}
 	fs := newFlagSet("logs", stderr)
 	configPath := addConfigFlag(fs)
-	export := fs.Bool("export", false, "create an anonymised support bundle")
-	redactLevel := fs.String("redact-level", logx.RedactStandard, "standard or strict")
-	outPath := fs.String("out", "", "output file for --export")
-	yes := fs.Bool("yes", false, "skip the export confirmation prompt")
-	tail := fs.Int("tail", 20, "number of log lines to print")
+	export := fs.Bool("export", false, "anonim destek paketi oluştur")
+	redactLevel := fs.String("redact-level", logx.RedactStandard, "standard veya strict")
+	outPath := fs.String("out", "", "--export çıktı dosyası")
+	yes := fs.Bool("yes", false, "export onay sorusunu atla")
+	tail := fs.Int("tail", 20, "gösterilecek log satırı sayısı")
 	if err := fs.Parse(args); err != nil {
 		return flagExit(err)
 	}

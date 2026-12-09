@@ -31,10 +31,10 @@ type checkReport struct {
 func cmdCheck(args []string, stdout, stderr io.Writer) int {
 	fs := newFlagSet("check", stderr)
 	configPath := addConfigFlag(fs)
-	logLevel := fs.String("log-level", "", "log level (debug, info, warn, error)")
-	asJSON := fs.Bool("json", false, "print JSON report")
-	testLogin := fs.Bool("test-login", false, "attempt a real portal login")
-	testLogout := fs.Bool("test-logout", false, "attempt a real portal logout")
+	logLevel := fs.String("log-level", "", "log seviyesi (debug, info, warn, error)")
+	asJSON := fs.Bool("json", false, "JSON raporu yazdır")
+	testLogin := fs.Bool("test-login", false, "gerçek portal girişi dene")
+	testLogout := fs.Bool("test-logout", false, "gerçek portal çıkışı dene")
 	if err := fs.Parse(args); err != nil {
 		return flagExit(err)
 	}
@@ -233,7 +233,7 @@ func printCheck(w io.Writer, report checkReport) {
 		fmt.Fprintf(w, "ssid_error      %s\n", report.SSIDError)
 	}
 	fmt.Fprintf(w, "portal          %s\n", report.PortalState)
-	fmt.Fprintf(w, "internet        %t\n", report.InternetOnline)
+	fmt.Fprintf(w, "internet        %s\n", yesNo(report.InternetOnline))
 	if report.ErrorCode != "" {
 		fmt.Fprintf(w, "error_code      %s\n", report.ErrorCode)
 	}

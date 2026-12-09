@@ -20,8 +20,8 @@ func cmdOnce(args []string, stdout, stderr io.Writer) int {
 	onceStarted := time.Now()
 	fs := newFlagSet("once", stderr)
 	configPath := addConfigFlag(fs)
-	logLevel := fs.String("log-level", "", "log level (debug, info, warn, error)")
-	asJSON := fs.Bool("json", false, "print JSON status")
+	logLevel := fs.String("log-level", "", "log seviyesi (debug, info, warn, error)")
+	asJSON := fs.Bool("json", false, "JSON durum yazdır")
 	if err := fs.Parse(args); err != nil {
 		return flagExit(err)
 	}

@@ -6,6 +6,7 @@
 - CLI JSON schemas and legacy aliases are contractual; refactors must keep `status --json`, `paths --json`, `check`, `logs`, `run`, `once`, `logout`, legacy `--daemon/-d`, `--once/-o`, `--status/-s`, `--logout/-l`, `--config/-c`, `--version/-V`, `main.version` ldflag, `plugin.yaml`, and canonical lowercase states intact.
 - `settings` is an alias-style user-friendly command layered over `config`; it does not change stored `.env` / `config.yaml` formats. `.env` only loads from `config_dir` (or `--config` directory + sibling `.env`, never CWD). Secrets belong in `.env`, `GSBWIFI_TC_KIMLIK`, or `GSBWIFI_SIFRE`, never `config.yaml`, logs, commits, examples, or output.
 - Build-time version remains injectable with `-X main.version=...`; `cmd` receives `version` and passes it into `internal/cli.Main`.
+- User-facing text is Turkish, always. Log keys, JSON field names, and error codes (`invalid_credentials` etc.) stay English so machine contracts and log analysis remain stable. Every configuration error ends with the command that fixes it (for example `gsbwifi-alive settings set`).
 
 ## Discarded Approaches
 
