@@ -6,6 +6,10 @@ cd /d "%~dp0"
 echo gsbwifi-alive - cift tiklama baslatici
 echo.
 "%~dp0gsbwifi-alive.exe"
+if errorlevel 1 (
+  echo.
+  echo Bir sorun oldu; yukaridaki mesaji okuyun.
+)
 
 echo.
 pause

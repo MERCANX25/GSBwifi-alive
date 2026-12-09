@@ -50,6 +50,8 @@ Proje dizinine `scripts/build.sh` ile `dist/` buildleri alınabilir; hazır rele
 | **macOS** | `gsbwifi-alive.command` | Finder Terminal'i açar; eksik ayarlarda kurulum sorar, sonra sürekli korumayı başlatır; sonunda Enter bekler. İmzasız dosyada Gatekeeper kısıtı için aşağıdaki notlara bakın. |
 | **Linux** | `gsbwifi-alive.desktop` veya `gsbwifi-alive-launcher.sh` | `.desktop` `Terminal=true` ile terminalde açar; shell launcher çalıştırılabilir olmalı (`chmod +x`); sonunda Enter bekler. Dosya yöneticilerinin `.desktop` güven sorusu sorabildiğini unutmayın. |
 
+> Linux `.desktop` dosyasını binary ile aynı klasörde tutun; başka bir yere (ör. `~/.local/share/applications`) kopyalarsanız `Exec` yolu bozulur. İlk açılışta dosya yöneticisi "Güven / Çalıştırmaya izin ver" sorabilir.
+
 Argümansız çalıştırmada kimlikler eksikse gizli `settings set` akışı başlar; kimlikler hazırsa sürekli koruma (`run`) ön planda başlar ve her döngüde tek satır insan okunur özet basar. Pencere açık kaldığı sürece koruma devam eder. Terminal olmadan (servis/pipe/SSH otomasyonu) argümansız çağrı çalışmaz; önce `gsbwifi-alive settings set`, sonra `run`/`once` çalıştırın.
 
 ## Kurulum

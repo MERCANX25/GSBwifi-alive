@@ -39,15 +39,15 @@ for target in $TARGETS; do
 
 	case "$os" in
 	windows)
-		cp "$ROOT/launchers/windows/gsbwifi-alive.cmd" "$pkg/gsbwifi-alive.cmd"
+		cp "$ROOT/launchers/gsbwifi-alive.cmd" "$pkg/gsbwifi-alive.cmd"
 		;;
 	darwin)
-		cp "$ROOT/launchers/darwin/gsbwifi-alive.command" "$pkg/gsbwifi-alive.command"
+		cp "$ROOT/launchers/gsbwifi-alive.command" "$pkg/gsbwifi-alive.command"
 		chmod +x "$pkg/gsbwifi-alive.command"
 		;;
 	linux)
-		cp "$ROOT/launchers/linux/gsbwifi-alive.desktop" "$pkg/gsbwifi-alive.desktop"
-		cp "$ROOT/launchers/linux/gsbwifi-alive-launcher.sh" "$pkg/gsbwifi-alive-launcher.sh"
+		cp "$ROOT/launchers/gsbwifi-alive.desktop" "$pkg/gsbwifi-alive.desktop"
+		cp "$ROOT/launchers/gsbwifi-alive-launcher.sh" "$pkg/gsbwifi-alive-launcher.sh"
 		chmod +x "$pkg/gsbwifi-alive-launcher.sh"
 		chmod +x "$pkg/gsbwifi-alive.desktop"
 		;;
