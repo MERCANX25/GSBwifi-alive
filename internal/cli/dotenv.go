@@ -30,7 +30,7 @@ func parseDotEnvValueLoose(value string) string {
 	if len(value) >= 2 {
 		if strings.HasPrefix(value, "\"") && strings.HasSuffix(value, "\"") {
 			unquoted := value[1 : len(value)-1]
-			replacer := strings.NewReplacer(`\n`, "\n", `\r`, "\r", `\t`, "\t", `\"`, "\"", `\\`, `\\`)
+			replacer := strings.NewReplacer(`\n`, "\n", `\r`, "\r", `\t`, "\t", `\"`, "\"", `\\`, `\`)
 			return replacer.Replace(unquoted)
 		}
 		if strings.HasPrefix(value, "'") && strings.HasSuffix(value, "'") {

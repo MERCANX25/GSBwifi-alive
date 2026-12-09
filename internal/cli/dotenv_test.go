@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/Mefamex/GSBwifi-alive/internal/config"
 	"github.com/Mefamex/GSBwifi-alive/internal/fsutil"
 )
 
@@ -122,5 +123,55 @@ func TestWriteFile0600ReplacesExistingFile(t *testing.T) {
 	}
 	if string(data) != "new" {
 		t.Fatalf("data = %q, want new", data)
+	}
+}
+
+func TestParseDotEnvValueLooseRoundTripsQuotedValues(t *testing.T) {
+	for _, want := range []string{
+		`p@ss\word`,
+		`ends-with\`,
+		`\\double`,
+		`three\\\backslashes`,
+		`a\nb`,
+		`quote"inside`,
+		`pa ss#"word\sample`,
+		"tab\tand\nnewline",
+	} {
+		got := parseDotEnvValueLoose(quoteDotEnvValue(want))
+		if got != want {
+			t.Fatalf("round trip of %q = %q", want, got)
+		}
+	}
+}
+
+func TestConfigSetTCOnlyKeepsPasswordWithBackslash(t *testing.T) {
+	isolateEnvironment(t)
+	dir := t.TempDir()
+	configFile := filepath.Join(dir, "config.yaml")
+	validTC := testValidTC(t)
+	password := `p@ss\word`
+
+	var stdout, stderr bytes.Buffer
+	if code := cmdConfigSetCredentials([]string{"--config", configFile, "--tc", validTC, "--password", password}, &stdout, &stderr); code != exitOK {
+		t.Fatalf("first set = %d, stderr=%s", code, stderr.String())
+	}
+	for i := 0; i < 2; i++ {
+		stdout.Reset()
+		stderr.Reset()
+		if code := cmdConfigSetCredentials([]string{"--config", configFile, "--tc", validTC}, &stdout, &stderr); code != exitOK {
+			t.Fatalf("tc-only set #%d = %d, stderr=%s", i+1, code, stderr.String())
+		}
+	}
+
+	paths, err := config.ResolvePaths(configFile)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cfg, err := config.Load(config.LoadOptions{Paths: &paths, Environ: []string{}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.Credentials.Sifre != password {
+		t.Fatalf("password after tc-only updates = %q, want %q", cfg.Credentials.Sifre, password)
 	}
 }
