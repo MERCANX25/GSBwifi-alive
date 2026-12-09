@@ -80,6 +80,7 @@ func (d *Daemon) login(ctx context.Context, c *cycle, result portal.CheckResult)
 		c.warn("portal requires human verification; backing off", "login", attrs...)
 	} else {
 		c.status.State = plugin.StateLoginFailed
+		d.captchaStreak = 0
 		if c.status.LastError == string(portal.CodeInvalidCredentials) {
 			d.rejected = true
 			if !d.rejectedLogged {
