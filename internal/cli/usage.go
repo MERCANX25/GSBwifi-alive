@@ -126,9 +126,9 @@ var commandHelps = map[string]commandHelp{
 		Summary: "TC Kimlik No ve şifreyi config_dir/.env dosyasına kaydet",
 		Flags: []flagHelp{
 			{Name: "tc", Value: "11-hane", Description: "T.C. Kimlik No"},
-			{Name: "password", Value: "sifre", Description: "GSBWIFI şifresi"},
 			{Name: "password-stdin", Description: "Şifreyi stdin'den tek satır olarak oku"},
 			{Name: "config", Value: "dosya", Description: "config.yaml yolu (veya GSBWIFI_CONFIG)"},
+			{Name: "password", Value: "sifre", Description: "GSBWIFI şifresi"},
 		},
 		Examples: []string{
 			"gsbwifi-alive settings set",
