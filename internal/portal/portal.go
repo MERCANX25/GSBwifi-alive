@@ -249,6 +249,9 @@ func (p *Portal) Login(ctx context.Context, tcKimlik, sifre string) error {
 		if !sameHost(target, p.login) {
 			return &Error{Code: CodeCrossHostRedirect, Err: errors.New("login redirected to a different host")}
 		}
+		if isFailureRedirect(target, p.login) {
+			return &Error{Code: CodeInvalidCredentials, Err: errors.New("portal rejected the credentials")}
+		}
 		return nil
 	case code == http.StatusOK:
 		body, readErr := readLimited(resp.Body, 256*1024)
@@ -305,6 +308,37 @@ func sameHost(a, b *url.URL) bool {
 		return false
 	}
 	return strings.EqualFold(a.Hostname(), b.Hostname())
+}
+
+// failureMarkers are URL fragments that show a same-host redirect went to an
+// error page instead of a success page.
+var failureMarkers = []string{"error", "fail", "hata", "denied"}
+
+// isFailureRedirect reports whether a same-host login redirect points at an
+// error or login page. Spring Security portals redirect wrong passwords to
+// /login?error instead of returning 401, so the redirect target must be
+// inspected to classify the rejection correctly.
+func isFailureRedirect(target, login *url.URL) bool {
+	path := strings.ToLower(target.Path)
+	probe := path + "?" + strings.ToLower(target.RawQuery)
+	for _, marker := range failureMarkers {
+		if strings.Contains(probe, marker) {
+			return true
+		}
+	}
+	loginPath := strings.TrimSuffix(strings.ToLower(login.Path), "/")
+	if loginPath != "" && strings.TrimSuffix(path, "/") == loginPath {
+		return true
+	}
+	base := path
+	if index := strings.LastIndex(base, "/"); index >= 0 {
+		base = base[index+1:]
+	}
+	switch base {
+	case "login", "signin", "login.html", "signin.html":
+		return true
+	}
+	return false
 }
 
 func classify(err error) *Error {

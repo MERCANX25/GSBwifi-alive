@@ -481,9 +481,9 @@ func (d *Daemon) Cycle(ctx context.Context) plugin.Status {
 				status.LastError = string(portal.CodeHTTPError)
 				verifyAttrs = append(verifyAttrs,
 					"error_code", status.LastError,
-					"reason", "unexpected_verify_status",
+					"reason", "login_not_effective",
 					"verify_error_code", status.LastError,
-					"verify_reason", "unexpected_verify_status",
+					"verify_reason", "login_not_effective",
 					"expected_status", string(portal.StatusConnected),
 				)
 			}

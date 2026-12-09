@@ -160,6 +160,27 @@ func TestLoginSameHostRedirectSucceeds(t *testing.T) {
 	}
 }
 
+func TestLoginSameHostErrorRedirectRejectsCredentials(t *testing.T) {
+	p, _ := newTLSPortal(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		http.Redirect(w, r, "/login?error=1", http.StatusFound)
+	}), time.Second)
+
+	err := p.Login(context.Background(), "test-user", "wrong")
+	if CodeOf(err) != CodeInvalidCredentials {
+		t.Fatalf("unexpected code %s (%v)", CodeOf(err), err)
+	}
+}
+
+func TestLoginSameHostIndexRedirectSucceeds(t *testing.T) {
+	p, _ := newTLSPortal(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		http.Redirect(w, r, "/index.html", http.StatusFound)
+	}), time.Second)
+
+	if err := p.Login(context.Background(), "test-user", "secret"); err != nil {
+		t.Fatalf("expected success: %v", err)
+	}
+}
+
 func TestLoginCrossHostRedirectRejected(t *testing.T) {
 	p, _ := newTLSPortal(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Location", "https://evil.example/home")
