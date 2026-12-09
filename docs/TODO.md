@@ -75,7 +75,7 @@ Kritik ve Yüksek maddeler bu oturumun kapsamı. Aşağıdaki Orta/Düşük madd
 - [ ] **T-5** `docs/TODO.DONE.md` kayıt kuralları + katalog kalıpları.
 - [ ] **T-10** `.gitignore`, `.gitattributes`; `*.local`, `*.local.*`, `!*.example.*`, `[Project Name]`, eksikler. **partial**
 - [ ] **T-11** `<!-- Template: https://github.com/Mefamex/mfmx-project-conventions ... -->` bağlantı yorumu. **partial**
-- [ ] **T-12** `Makefile` `install`, `reinstall`, `update`, `run`, `lint`, `verify`, `clean`, `remove`, yardım menüsü, `fmt`, `vet`, `test`, `test-race`, `build`; `lint` dosya değiştirme davranışı. **partial**
+- [ ] **T-12** `Makefile` var; kalan: argümansız `help`, `.DEFAULT_GOAL := help`, `lint` yalnızca kontrol + `fmt` ayrı, `install` `docs/NOTES.local.md`, `remove` `clean` + hooks unset. **partial**
 - [ ] **T-13** Belge bütünlük kontrolü; README link check kısmi; `docs/STRUCTURE`, `docs/features`, `docs/ASKED`, broken links, long dash, template link checks. **partial**
 - [ ] **P-4** CI'a `staticcheck ./...`; `honnef.co/go/tools/cmd/staticcheck@latest`; yerel `staticcheck` boş. **partial**
 - [ ] **H-1** Public repo hijyeni; `git log -p origin/main..HEAD` taraması `/mnt/|/home/|C:\Users`, `gitleaks`; push yok. **partial**
