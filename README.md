@@ -46,11 +46,11 @@ Proje dizinine `scripts/build.sh` ile `dist/` buildleri alınabilir; hazır rele
 
 | Platform | Ne çift tıklanır? | Ne olur? |
 | :--- | :--- | :--- |
-| **Windows** | `gsbwifi-alive.exe` veya `gsbwifi-alive.cmd` | Konsol açılır; eksik TC/şifre istenir, kurulum sonrası kontrol çalışır; kapatmadan önce Enter / `pause` bekler. `.cmd`, paket klasöründen çalıştırılabilir. |
-| **macOS** | `gsbwifi-alive.command` | Finder Terminal'i açar; eksik ayarlarda kurulum sorar; sonunda Enter bekler. İmzasız dosyada Gatekeeper kısıtı için aşağıdaki notlara bakın. |
+| **Windows** | `gsbwifi-alive.exe` veya `gsbwifi-alive.cmd` | Konsol açılır; eksik TC/şifre gizli olarak istenir, sonra sürekli koruma (`run`) başlar. Her döngüde tek satır özet görünür. Durdurmak için pencereyi kapatın veya Ctrl+C; çıkışta Enter / `pause` bekler. |
+| **macOS** | `gsbwifi-alive.command` | Finder Terminal'i açar; eksik ayarlarda kurulum sorar, sonra sürekli korumayı başlatır; sonunda Enter bekler. İmzasız dosyada Gatekeeper kısıtı için aşağıdaki notlara bakın. |
 | **Linux** | `gsbwifi-alive.desktop` veya `gsbwifi-alive-launcher.sh` | `.desktop` `Terminal=true` ile terminalde açar; shell launcher çalıştırılabilir olmalı (`chmod +x`); sonunda Enter bekler. Dosya yöneticilerinin `.desktop` güven sorusu sorabildiğini unutmayın. |
 
-Argümansız çalıştırmada kimlikler `.env`/`GSBWIFI_*` ile ayarlıysa tek kontrol yapar; ayarlı değilse interaktif `settings set` akışını başlatır. Non-interactive (servis/pipe/SSH otomasyonu) kullanımında otomatik soru sorulmaz; önce `gsbwifi-alive settings set`, sonra `run`/`once` çalıştırın. Sürekli çalıştırmak için launcher yerine servis kurulumu tercih edin.
+Argümansız çalıştırmada kimlikler eksikse gizli `settings set` akışı başlar; kimlikler hazırsa sürekli koruma (`run`) ön planda başlar ve her döngüde tek satır insan okunur özet basar. Pencere açık kaldığı sürece koruma devam eder. Terminal olmadan (servis/pipe/SSH otomasyonu) argümansız çağrı çalışmaz; önce `gsbwifi-alive settings set`, sonra `run`/`once` çalıştırın.
 
 ## Kurulum
 
@@ -212,10 +212,10 @@ gsbwifi-alive settings                # ayarları gösterir (sırlar maskeli)
 gsbwifi-alive run                     # sürekli çalış (ön planda)
 gsbwifi-alive once                    # tek kontrol, gerekirse giriş
 
-# Argümansız (çift tıklama / interaktif): ayarlı değilse kurulum sorar, sonra tek kontrol yapar
+# Argümansız (çift tıklama / interaktif): ayarlı değilse kurulum sorar, sonra sürekli korumayı başlatır
 ```
 
-> İpucu: Argümansız çalıştırınca interaktif mod açılır; TC/şifre eksikse otomatik olarak `settings set` akışına yönlendirir. Windows'ta exe'ye çift tıklayınca açılan konsol pencere kapanmadan önce Enter bekler (çıktıyı görebilmeniz için).
+> İpucu: Argümansız çalıştırınca interaktif mod açılır; TC/şifre eksikse gizli `settings set` akışına yönlendirir, sonra sürekli korumayı başlatır. Windows'ta exe'ye çift tıklayınca açılan konsol pencere kapanmadan önce Enter bekler (çıktıyı görebilmeniz için).
 
 ```bash
 gsbwifi-alive status              # son durum

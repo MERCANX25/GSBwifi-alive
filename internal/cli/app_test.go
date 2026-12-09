@@ -3,6 +3,7 @@ package cli
 import (
 	"bytes"
 	"encoding/json"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -328,12 +329,40 @@ func TestUnknownCommand(t *testing.T) {
 	}
 }
 
-func TestNoArgsPrintsUsage(t *testing.T) {
+func TestNoArgsWithoutTerminalFails(t *testing.T) {
 	var stdout, stderr bytes.Buffer
-	if code := run(nil, &stdout, &stderr); code != exitOK {
+	if code := run(nil, &stdout, &stderr); code != exitError {
 		t.Fatalf("unexpected exit code %d", code)
 	}
-	if !strings.Contains(stdout.String(), "Kullanım") {
-		t.Fatalf("usage missing: %s", stdout.String())
+	if !strings.Contains(stderr.String(), "terminalde çalışmalı") {
+		t.Fatalf("missing terminal hint: %s", stderr.String())
+	}
+}
+
+func TestInteractiveLaunchStartsForegroundRun(t *testing.T) {
+	isolateEnvironment(t)
+	t.Setenv("GSBWIFI_TC_KIMLIK", validTestTC())
+	t.Setenv("GSBWIFI_SIFRE", "secret")
+
+	called := false
+	original := cmdRunFunc
+	cmdRunFunc = func(_ []string, _ io.Writer, _ io.Writer) int {
+		called = true
+		return exitOK
+	}
+	t.Cleanup(func() { cmdRunFunc = original })
+
+	var stdout, stderr bytes.Buffer
+	if code := cmdInteractiveLaunch(&stdout, &stderr); code != exitOK {
+		t.Fatalf("unexpected exit code %d: %s", code, stderr.String())
+	}
+	if !called {
+		t.Fatal("interactive launch must start the foreground run")
+	}
+	if !strings.Contains(stdout.String(), "çalışıyor: GSBWIFI oturumunuz açık tutulacak") {
+		t.Fatalf("missing startup explanation: %s", stdout.String())
+	}
+	if !strings.Contains(stdout.String(), "Ctrl+C") {
+		t.Fatalf("missing stop hint: %s", stdout.String())
 	}
 }

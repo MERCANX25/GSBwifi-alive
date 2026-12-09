@@ -34,9 +34,10 @@ func run(args []string, stdout, stderr io.Writer) int {
 		if isInteractiveTerminal() {
 			return cmdInteractiveLaunch(stdout, stderr)
 		}
-		// No args + no terminal (piped/CI/desktop without TTY): keep safe default.
-		printUsage(stdout)
-		return exitOK
+		// No args + no terminal (piped/CI/desktop without TTY): the protection
+		// loop needs a real terminal; point the user at the launchers.
+		fmt.Fprintln(stderr, "Bu program bir terminalde çalışmalı; çift tıklamak için paketteki gsbwifi-alive-launcher.sh / .command / .cmd dosyasını kullanın.")
+		return exitError
 	}
 
 	switch args[0] {

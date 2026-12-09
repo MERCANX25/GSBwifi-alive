@@ -9,6 +9,11 @@ import (
 	"github.com/Mefamex/GSBwifi-alive/internal/config"
 )
 
+// cmdRunFunc lets tests replace the foreground run command.
+var cmdRunFunc = cmdRun
+
+// cmdInteractiveLaunch is the double-click / no-argument flow: set up missing
+// credentials, then keep the session alive in the foreground.
 func cmdInteractiveLaunch(stdout, stderr io.Writer) int {
 	fmt.Fprintln(stdout, "gsbwifi-alive "+version)
 	fmt.Fprintln(stdout)
@@ -18,34 +23,48 @@ func cmdInteractiveLaunch(stdout, stderr io.Writer) int {
 		fmt.Fprintln(stderr, err)
 		return exitError
 	}
-	cfg, loadErr := config.Load(config.LoadOptions{})
-	if loadErr == nil {
-		if err := cfg.Validate(); err == nil {
-			fmt.Fprintf(stdout, "Ayarlar hazır: %s\n", paths.EnvFile)
-			fmt.Fprintln(stdout, "Tek kontrol çalıştırılıyor... (sürekli çalışma için: gsbwifi-alive run)")
-			fmt.Fprintln(stdout)
-			return cmdOnce(nil, stdout, stderr)
-		}
-		if missingCredentials(loadErr) || missingCredentials(cfg.Validate()) {
-			fmt.Fprintln(stdout, "İlk kurulum: TC Kimlik No ve şifre gerekli.")
-			fmt.Fprintf(stdout, "Ayar dosyası: %s\n\n", paths.EnvFile)
-			if code := cmdConfig([]string{"set"}, stdout, stderr); code != exitOK {
-				return code
-			}
-			fmt.Fprintln(stdout)
-			fmt.Fprintln(stdout, "Kurulum tamam. Tek kontrol çalıştırılıyor...")
-			fmt.Fprintln(stdout, "Sürekli çalışma için: gsbwifi-alive run")
-			fmt.Fprintln(stdout)
-			return cmdOnce(nil, stdout, stderr)
-		}
-		fmt.Fprintln(stderr, loadErr)
-		printCredentialHint(stderr, "")
+
+	needsSetup, ok := interactiveNeedsSetup(stderr)
+	if !ok {
 		return exitError
 	}
+	if needsSetup {
+		fmt.Fprintln(stdout, "İlk kurulum: TC Kimlik No ve şifre gerekli.")
+		fmt.Fprintf(stdout, "Ayar dosyası: %s\n\n", paths.EnvFile)
+		if code := cmdConfig([]string{"set"}, stdout, stderr); code != exitOK {
+			return code
+		}
+		fmt.Fprintln(stdout)
+	}
 
-	// Config exists but couldn't be loaded (parse error etc.) - show it.
+	fmt.Fprintln(stdout, "gsbwifi-alive çalışıyor: GSBWIFI oturumunuz açık tutulacak.")
+	fmt.Fprintln(stdout, "Bu pencere açık kaldığı sürece koruma devam eder. Durdurmak için pencereyi kapatın veya Ctrl+C.")
+	fmt.Fprintln(stdout, "Arka planda sürekli çalıştırmak için README'deki \"Servis olarak çalıştırma\" bölümüne bakın.")
+	fmt.Fprintln(stdout)
+	return cmdRunFunc(nil, stdout, stderr)
+}
+
+// interactiveNeedsSetup reports whether credentials are missing. ok is false
+// when the configuration is broken for another reason and the error has been
+// printed.
+func interactiveNeedsSetup(stderr io.Writer) (needsSetup bool, ok bool) {
+	cfg, loadErr := config.Load(config.LoadOptions{})
+	if loadErr == nil {
+		if validateErr := cfg.Validate(); validateErr == nil {
+			return false, true
+		} else if missingCredentials(validateErr) {
+			return true, true
+		} else {
+			fmt.Fprintln(stderr, validateErr)
+			printCredentialHint(stderr, "")
+			return false, false
+		}
+	}
+	if missingCredentials(loadErr) {
+		return true, true
+	}
 	fmt.Fprintln(stderr, loadErr)
-	return exitError
+	return false, false
 }
 
 func missingCredentials(err error) bool {
@@ -74,9 +93,9 @@ func isInteractiveTerminal() bool {
 }
 
 func stdoutIsTerminal() bool {
-	fi, err := os.Stdout.Stat()
+	file, err := os.Stdout.Stat()
 	if err != nil {
 		return false
 	}
-	return (fi.Mode() & os.ModeCharDevice) != 0
+	return (file.Mode() & os.ModeCharDevice) != 0
 }
