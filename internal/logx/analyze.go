@@ -274,7 +274,7 @@ func recommendations(records []LogRecord) []string {
 			add("Bağlantı yoksa önce test_url erişimini, Wi-Fi/router'ı ve interneti kontrol et; `on_target_network`, `check_status`, `reason` alanlarına bak.")
 		}
 		if rec.Attrs["on_target_network"] == "false" {
-			add("`on_target_network=false`: `target_ssid` filtresi, `current_ssid`, `ssid_error`, `ssid_reason` alanlarını kontrol et; SSID filtresi yoksa SSID alanı sorunu olmayabilir.")
+			add("`on_target_network=false`: `target_ssid` filtresi, `current_ssid`, `error_code`, `reason` alanlarını kontrol et; SSID filtresi yoksa SSID alanı sorunu olmayabilir.")
 		}
 		if rec.State == "portal_login_needed" || rec.Message == "captive portal detected; attempting login" {
 			add("Captive portal görüldü; sonraki `phase=login`, `phase=verify`, `error_code`, `reason` satırlarını aynı `cycle_id` ile takip et.")

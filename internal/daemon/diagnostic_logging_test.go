@@ -36,9 +36,6 @@ func TestCycleEmitsDiagnosticPhasesDurationsAndSafeReasons(t *testing.T) {
 		"phase=portal_check",
 		"phase=login",
 		"check_status=portal_login_needed",
-		"check_duration_ms=",
-		"login_duration_ms=",
-		"cycle_duration_ms=",
 		"duration_ms=",
 		"error_code=invalid_credentials",
 		"reason=portal_rejected_credentials",
@@ -68,7 +65,7 @@ func TestCycleVerifyLogsVerifyStatusAndError(t *testing.T) {
 
 	_ = runner.Once(context.Background())
 	out := buf.String()
-	for _, want := range []string{"phase=verify", "verify_status=disconnected", "verify_duration_ms=", "error_code=", "reason=", "cycle_id="} {
+	for _, want := range []string{"phase=verify", "verify_status=disconnected", "duration_ms=", "error_code=", "reason=", "cycle_id="} {
 		// error_code/reason can be empty on verify when CheckInternet returns
 		// disconnected without error; verify_status carries the localization.
 		if want == "error_code=" || want == "reason=" {
@@ -89,7 +86,7 @@ func TestCheckConnectivityFailureLogsSafeReasonAndPhase(t *testing.T) {
 
 	_ = runner.Once(context.Background())
 	out := buf.String()
-	for _, want := range []string{"phase=portal_check", "error_code=timeout", "reason=timeout", "check_duration_ms=", "cycle_duration_ms="} {
+	for _, want := range []string{"phase=portal_check", "error_code=timeout", "reason=timeout", "duration_ms="} {
 		if !strings.Contains(out, want) {
 			t.Fatalf("connectivity log missing %q:\n%s", want, out)
 		}
