@@ -42,8 +42,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 
 	switch args[0] {
 	case "help", "-h", "--help":
-		printUsage(stdout)
-		return exitOK
+		return cmdHelp(args[1:], stdout, stderr)
 	case "version", "--version", "-V":
 		fmt.Fprintf(stdout, "gsbwifi-alive %s\n", version)
 		return exitOK
@@ -74,8 +73,11 @@ func run(args []string, stdout, stderr io.Writer) int {
 		}
 		return cmdConfig(args[1:], stdout, stderr)
 	default:
-		fmt.Fprintf(stderr, "bilinmeyen komut: %s\n\n", args[0])
-		printUsage(stderr)
+		fmt.Fprintf(stderr, "bilinmeyen komut: %s\n", args[0])
+		if suggestion := suggestCommand(args[0]); suggestion != "" {
+			fmt.Fprintf(stderr, "Belki şunu demek istediniz: %s\n", suggestion)
+		}
+		fmt.Fprintln(stderr, "Tüm komutlar için: gsbwifi-alive help")
 		return exitError
 	}
 }

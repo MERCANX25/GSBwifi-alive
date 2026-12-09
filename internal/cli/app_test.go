@@ -329,6 +329,46 @@ func TestUnknownCommand(t *testing.T) {
 	}
 }
 
+func TestUnknownCommandIsShortAndSuggests(t *testing.T) {
+	isolateEnvironment(t)
+	var stdout, stderr bytes.Buffer
+	if code := run([]string{"stat"}, &stdout, &stderr); code != exitError {
+		t.Fatalf("unexpected exit code %d", code)
+	}
+	output := strings.TrimSpace(stderr.String())
+	if lines := strings.Count(output, "\n") + 1; lines > 3 {
+		t.Fatalf("unknown command must print at most 3 lines, got %d:\n%s", lines, output)
+	}
+	if !strings.Contains(output, "bilinmeyen komut: stat") {
+		t.Fatalf("missing error line: %s", output)
+	}
+	if !strings.Contains(output, "status") {
+		t.Fatalf("missing suggestion: %s", output)
+	}
+}
+
+func TestHelpCommandMatchesCommandFlagHelp(t *testing.T) {
+	var helpOut, helpErr bytes.Buffer
+	if code := run([]string{"help", "once"}, &helpOut, &helpErr); code != exitOK {
+		t.Fatalf("help once failed: %d %s", code, helpErr.String())
+	}
+
+	var flagOut, flagErr bytes.Buffer
+	if code := run([]string{"once", "--help"}, &flagOut, &flagErr); code != exitOK {
+		t.Fatalf("once --help failed: %d", code)
+	}
+
+	if helpOut.String() != flagErr.String() {
+		t.Fatalf("help texts differ:\n--- help once ---\n%s\n--- once --help ---\n%s", helpOut.String(), flagErr.String())
+	}
+	if !strings.Contains(helpOut.String(), "--json") {
+		t.Fatalf("flags must use a double dash: %s", helpOut.String())
+	}
+	if !strings.Contains(helpOut.String(), "kullanım:") || !strings.Contains(helpOut.String(), "örnekler:") {
+		t.Fatalf("help must include usage and examples: %s", helpOut.String())
+	}
+}
+
 func TestNoArgsWithoutTerminalFails(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if code := run(nil, &stdout, &stderr); code != exitError {

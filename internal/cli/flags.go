@@ -11,6 +11,9 @@ func newFlagSet(name string, stderr io.Writer) *flag.FlagSet {
 	fs := flag.NewFlagSet(name, flag.ContinueOnError)
 	fs.SetOutput(stderr)
 	fs.Usage = func() {
+		if printCommandHelp(stderr, name) {
+			return
+		}
 		fmt.Fprintf(stderr, "kullanım: gsbwifi-alive %s [seçenekler]\n", name)
 		fs.PrintDefaults()
 	}
