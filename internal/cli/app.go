@@ -109,6 +109,17 @@ func runLegacy(args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintf(stdout, "gsbwifi-alive %s\n", version)
 		return exitOK
 	}
+	if fs.NArg() > 0 {
+		// Legacy flags take no positional arguments. Silently ignoring them
+		// would turn "--config x status" into a full once/login cycle.
+		rest := fs.Args()
+		fmt.Fprintf(stderr, "beklenmeyen argüman: %s\n", strings.Join(rest, " "))
+		if configPath != "" {
+			fmt.Fprintf(stderr, "--config komuttan sonra verilmeli, örnek: gsbwifi-alive %s --config %s\n", strings.Join(rest, " "), configPath)
+		}
+		fmt.Fprintln(stderr, "Tüm komutlar için: gsbwifi-alive help")
+		return exitError
+	}
 
 	subArgs := []string{}
 	if configPath != "" {

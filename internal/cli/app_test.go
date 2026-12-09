@@ -98,6 +98,43 @@ func TestLegacyVersionFlag(t *testing.T) {
 	}
 }
 
+func TestLegacyConfigFlagRejectsTrailingCommand(t *testing.T) {
+	isolateEnvironment(t)
+	var probes int
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		probes++
+		w.WriteHeader(http.StatusNoContent)
+	}))
+	defer server.Close()
+	t.Setenv("GSBWIFI_TEST_URL", server.URL+"/generate_204")
+	t.Setenv("GSBWIFI_LOGIN_URL", "https://127.0.0.1:1/j_spring_security_check")
+	t.Setenv("GSBWIFI_TC_KIMLIK", testValidTC(t))
+	t.Setenv("GSBWIFI_SIFRE", "dummy-secret")
+
+	configFile := filepath.Join(t.TempDir(), "config.yaml")
+	if err := os.WriteFile(configFile, []byte("check_interval: 60\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	for _, args := range [][]string{
+		{"--config", configFile, "status"},
+		{"-c", configFile, "logout"},
+		{"--config", configFile, "settings", "init"},
+	} {
+		var stdout, stderr bytes.Buffer
+		if code := run(args, &stdout, &stderr); code != exitError {
+			t.Fatalf("run(%q) = %d, want %d; stdout=%s stderr=%s", args, code, exitError, stdout.String(), stderr.String())
+		}
+		want := "gsbwifi-alive " + strings.Join(args[2:], " ") + " --config"
+		if !strings.Contains(stderr.String(), want) {
+			t.Fatalf("run(%q) stderr missing hint %q:\n%s", args, want, stderr.String())
+		}
+	}
+	if probes != 0 {
+		t.Fatalf("legacy flags with a trailing command ran %d connectivity checks, want 0", probes)
+	}
+}
+
 func TestPathsJSON(t *testing.T) {
 	configHome, stateHome := isolateEnvironment(t)
 	var stdout, stderr bytes.Buffer
