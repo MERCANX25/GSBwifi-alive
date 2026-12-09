@@ -106,13 +106,13 @@ gsbwifi-alive settings init                # config.yaml şablonu oluşturur
 gsbwifi-alive settings set
 gsbwifi-alive once
 
-# Kimliği flag'lerle ver (shell history'ye düşebilir; isteğe bağlı)
+# Kimliği flag'lerle ver. --password komut geçmişine ve ps çıktısına düşer;
+# tercih edilen yol etkileşimli giriş ya da --password-stdin'dir.
 gsbwifi-alive settings set --tc <11-haneli-tc> --password 'sifre'
 gsbwifi-alive settings set --tc-kimlik <11-haneli-tc> --sifre 'sifre'
 
 # Şifreyi terminal echo/argv ile vermemek için stdin kullan
-printf 'sifre
-' | gsbwifi-alive settings set --tc <11-haneli-tc> --password-stdin
+printf 'sifre\n' | gsbwifi-alive settings set --tc <11-haneli-tc> --password-stdin
 
 # Sadece değiştirmek istediğinizi verin; kayıtlı diğer kimlik varsa korunur
 gsbwifi-alive settings set --password 'yeni-sifre'

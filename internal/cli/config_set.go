@@ -13,13 +13,17 @@ import (
 )
 
 func cmdConfigSetCredentials(args []string, stdout, stderr io.Writer) int {
-	fs := newFlagSet("config set", stderr)
+	return setCredentials(args, os.Stdin, stdout, stderr)
+}
+
+func setCredentials(args []string, stdin *os.File, stdout, stderr io.Writer) int {
+	fs := newFlagSet("settings set", stderr)
 	configPath := addConfigFlag(fs)
 	tc := fs.String("tc", "", "T.C. Kimlik No (11 hane)")
-	fs.StringVar(tc, "tc-kimlik", "", "T.C. Kimlik No (alias)")
-	fs.StringVar(tc, "kimlik", "", "T.C. Kimlik No (kısa alias)")
+	fs.StringVar(tc, "tc-kimlik", "", "T.C. Kimlik No (eski takma ad)")
+	fs.StringVar(tc, "kimlik", "", "T.C. Kimlik No (eski takma ad)")
 	password := fs.String("password", "", "GSBWIFI şifresi")
-	fs.StringVar(password, "sifre", "", "GSBWIFI şifresi (alias)")
+	fs.StringVar(password, "sifre", "", "GSBWIFI şifresi (eski takma ad)")
 	passwordStdin := fs.Bool("password-stdin", false, "şifreyi stdin'den tek satır olarak oku")
 	if err := fs.Parse(args); err != nil {
 		return flagExit(err)
@@ -41,40 +45,50 @@ func cmdConfigSetCredentials(args []string, stdout, stderr io.Writer) int {
 
 	tcValue := strings.TrimSpace(*tc)
 	passValue := *password
-
 	interactive := tcValue == "" && passValue == "" && !*passwordStdin
-	reader := bufio.NewReader(os.Stdin)
 
 	if *passwordStdin {
-		line, readErr := reader.ReadString('\n')
-		if readErr != nil && len(line) == 0 {
+		line, readErr := bufio.NewReader(stdin).ReadString('\n')
+		if readErr != nil && line == "" {
 			fmt.Fprintf(stderr, "stdin okunamadı: %v\n", readErr)
 			return exitError
 		}
 		passValue = strings.TrimRight(line, "\r\n")
 	}
 
-	if tcValue == "" {
-		if !interactive {
-			tcValue = existing["GSBWIFI_TC_KIMLIK"]
-		} else {
-			fmt.Fprint(stdout, "T.C. Kimlik No: ")
-			line, _ := reader.ReadString('\n')
-			tcValue = strings.TrimSpace(line)
+	if interactive {
+		if !stdinIsTerminal() {
+			fmt.Fprintln(stderr, "kimlik bilgileri eksik: bu komutu bir terminalde çalıştırın ya da --tc ve --password-stdin kullanın")
+			return exitError
 		}
-	}
-	if passValue == "" && !*passwordStdin {
-		if !interactive {
-			passValue = existing["GSBWIFI_SIFRE"]
-		} else {
-			fmt.Fprint(stdout, "GSB WiFi şifresi: ")
-			line, _ := reader.ReadString('\n')
-			passValue = strings.TrimRight(line, "\r\n")
+		prompt := newPrompter(stdin, stdout)
+		if tcValue == "" {
+			value, promptErr := prompt.line("T.C. Kimlik No: ")
+			if promptErr != nil {
+				fmt.Fprintf(stderr, "TC Kimlik No okunamadı: %v\n", promptErr)
+				return exitError
+			}
+			tcValue = strings.TrimSpace(value)
+		}
+		if passValue == "" {
+			value, promptErr := prompt.secretConfirmed("GSB WiFi şifresi: ", "Şifre (tekrar): ")
+			if promptErr != nil {
+				fmt.Fprintf(stderr, "şifre okunamadı: %v\n", promptErr)
+				return exitError
+			}
+			passValue = value
 		}
 	}
 
+	if tcValue == "" {
+		tcValue = existing["GSBWIFI_TC_KIMLIK"]
+	}
+	if passValue == "" && !*passwordStdin {
+		passValue = existing["GSBWIFI_SIFRE"]
+	}
+
 	if strings.TrimSpace(tcValue) == "" || strings.TrimSpace(passValue) == "" {
-		fmt.Fprintln(stderr, "hem TC Kimlik No hem şifre gerekli")
+		fmt.Fprintln(stderr, "hem TC Kimlik No hem şifre gerekli, ayarlamak için: gsbwifi-alive settings set")
 		return exitError
 	}
 	if !logx.ValidTC(tcValue) {

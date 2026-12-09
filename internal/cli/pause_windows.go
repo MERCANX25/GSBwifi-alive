@@ -3,7 +3,6 @@
 package cli
 
 import (
-	"os"
 	"syscall"
 	"unsafe"
 )
@@ -24,12 +23,4 @@ func launchedFromExplorer() bool {
 	)
 	// r == 1 means only this process is attached to the console.
 	return r == 1
-}
-
-func stdinIsTerminal() bool {
-	fi, err := os.Stdin.Stat()
-	if err != nil {
-		return false
-	}
-	return (fi.Mode() & os.ModeCharDevice) != 0
 }
