@@ -238,7 +238,7 @@ Eski Python bayrakları alias olarak çalışır: `--daemon`/`-d`, `--once`/`-o`
 | `0` | Başarılı / çevrimiçi |
 | `1` | Yapılandırma, G/Ç veya genel hata |
 | `2` | Portal girişi başarısız (`login_failed`, `captcha_required`) |
-| `3` | Bağlantı yok / portal tespit edilemedi |
+| `3` | Bağlantı yok veya portal tespit edildi ama oturum açılmadı (`check` portal bulduğunda da 3 döner) |
 
 ### `status --json` sözleşmesi
 

@@ -28,6 +28,10 @@ type checkReport struct {
 	TestLogout     string       `json:"test_logout,omitempty"`
 }
 
+// newPortalClient builds the portal client; tests replace it to inject a
+// TLS test server.
+var newPortalClient = portal.New
+
 func cmdCheck(args []string, stdout, stderr io.Writer) int {
 	fs := newFlagSet("check", stderr)
 	configPath := addConfigFlag(fs)
@@ -115,7 +119,7 @@ func cmdCheck(args []string, stdout, stderr io.Writer) int {
 		)
 	}
 
-	portalClient, portalErr := portal.New(portalConfig(cfg))
+	portalClient, portalErr := newPortalClient(portalConfig(cfg))
 	if portalErr != nil {
 		report.ErrorCode = string(portal.CodeHTTPError)
 		report.ConfigError = strings.TrimSpace(report.ConfigError + "\n" + portalErr.Error())
@@ -212,7 +216,9 @@ func cmdCheck(args []string, stdout, stderr io.Writer) int {
 		return exitOK
 	}
 	if report.PortalState == string(portal.StatusPortalLoginNeeded) {
-		return exitLoginFail
+		// Portal detected but no session: this is "no connectivity yet", not
+		// a failed login attempt.
+		return exitDisconnect
 	}
 	return exitDisconnect
 }

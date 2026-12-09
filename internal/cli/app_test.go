@@ -363,6 +363,52 @@ func TestOnceInvalidConfig(t *testing.T) {
 	}
 }
 
+func TestCheckPortalDetectedReturnsDisconnect(t *testing.T) {
+	configHome, _ := isolateEnvironment(t)
+	_ = os.Unsetenv("GSBWIFI_TC_KIMLIK")
+	_ = os.Unsetenv("GSBWIFI_SIFRE")
+
+	server := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/test" {
+			http.Redirect(w, r, "/login", http.StatusFound)
+			return
+		}
+		w.WriteHeader(http.StatusOK)
+	}))
+	t.Cleanup(server.Close)
+
+	configDir := filepath.Join(configHome, "gsbwifi-alive")
+	if err := os.MkdirAll(configDir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	env := "GSBWIFI_TC_KIMLIK=" + validTestTC() + "\nGSBWIFI_SIFRE=secret\n"
+	if err := os.WriteFile(filepath.Join(configDir, ".env"), []byte(env), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	base := "https://" + server.Listener.Addr().String()
+	config := "portal:\n" +
+		"  login_url: " + base + "/login\n" +
+		"  logout_url: " + base + "/logout\n" +
+		"  test_url: " + base + "/test\n"
+	if err := os.WriteFile(filepath.Join(configDir, "config.yaml"), []byte(config), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	original := newPortalClient
+	newPortalClient = func(cfg portal.Config) (*portal.Portal, error) {
+		return portal.NewWithClient(cfg, server.Client())
+	}
+	t.Cleanup(func() { newPortalClient = original })
+
+	var stdout, stderr bytes.Buffer
+	if code := run([]string{"check"}, &stdout, &stderr); code != exitDisconnect {
+		t.Fatalf("expected exit %d, got %d: %s", exitDisconnect, code, stderr.String())
+	}
+	if !strings.Contains(stdout.String(), "portal_login_needed") {
+		t.Fatalf("unexpected output: %s", stdout.String())
+	}
+}
+
 func TestSettingsWithoutSubcommandIsSuccessful(t *testing.T) {
 	isolateEnvironment(t)
 	for _, command := range []string{"settings", "config"} {
