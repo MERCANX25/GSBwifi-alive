@@ -119,7 +119,9 @@ Global `-v`, `--verbose`; per-command `--log-level`, `-c`, `--config`, `--help`.
 
 **`status --json`.** `state` is `connected`, `portal_login_needed`, `login_in_progress`, `captcha_required`, `login_failed`, or `disconnected`. `last_error` is `""`, `tls_error`, `timeout`, `cross_host_redirect`, `invalid_credentials`, `captcha_required`, `http_error`, or `network_error`. `details.stale`, `details.internet_online`, `details.current_ssid`, `details.target_ssid`, `details.last_login_at`, `details.pid`, `details.os`, `details.arch`, `details.on_target_network`. Stale output keeps schema fields; no fields are removed. Human stale output says to start `gsbwifi-alive run`. Source fields are otherwise documented in [`docs/STRUCTURE.md`](./docs/STRUCTURE.md) and `plugin.yaml`.
 
-**Service.** Linux user `systemd` runs `ExecStart=%h/.local/bin/gsbwifi-alive run`, `Restart=on-failure`; `systemctl --user enable --now gsbwifi-alive`. macOS uses a launchd plist; Windows uses Task Scheduler at logon. No root is needed. Console progress prints only on a terminal; logs still go to file. Run `gsbwifi-alive check --log-level debug`, `once`, `logs inspect`, then `logs --export --redact-level standard` for support. In NerveDispatch/wifiSentinel, verify `status --json`, `paths --json`, `login-now`, `export-logs`, and `WIFISENTINEL_PORTAL_HELPER_STATUS_CMD`; live external checks require installed tools.
+### Service
+
+Linux user `systemd` runs `ExecStart=%h/.local/bin/gsbwifi-alive run`, `Restart=on-failure`; `systemctl --user enable --now gsbwifi-alive`. macOS uses a launchd plist; Windows uses Task Scheduler at logon. No root is needed. Console progress prints only on a terminal; logs still go to file. Run `gsbwifi-alive check --log-level debug`, `once`, `logs inspect`, then `logs --export --redact-level standard` for support. In NerveDispatch/wifiSentinel, verify `status --json`, `paths --json`, `login-now`, `export-logs`, and `WIFISENTINEL_PORTAL_HELPER_STATUS_CMD`; live external checks require installed tools.
 
 ## 7. Safety and Red Lines
 

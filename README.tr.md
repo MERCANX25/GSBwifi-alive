@@ -119,7 +119,9 @@ Global `-v`, `--verbose`; komut `--log-level`, `-c`, `--config`, `--help`. `logi
 
 **`status --json`.** `state`: `connected`, `portal_login_needed`, `login_in_progress`, `captcha_required`, `login_failed`, `disconnected`. `last_error`: `""`, `tls_error`, `timeout`, `cross_host_redirect`, `invalid_credentials`, `captcha_required`, `http_error`, `network_error`. `details.stale`, `internet_online`, `current_ssid`, `target_ssid`, `last_login_at`, `pid`, `os`, `arch`, `on_target_network`. Bayat çıktıda alanlar kalır; silme/yeniden adlandırma yok. Bayat insan çıktısı `gsbwifi-alive run`. Ayrıntı [`docs/STRUCTURE.md`](./docs/STRUCTURE.md), `plugin.yaml`.
 
-**Servis.** Linux `systemd --user`, `ExecStart=%h/.local/bin/gsbwifi-alive run`, `Restart=on-failure`; `systemctl --user enable --now gsbwifi-alive`. macOS `launchd`, Windows Görev Zamanlayıcı oturum açınca. Root gerekmez. Konsol ilerlemesi yalnızca terminal; log dosyası sürer. Destek: `check --log-level debug`, `once`, `logs inspect`, `logs --export`. NerveDispatch/wifiSentinel `status --json`, `paths --json`, `login-now`, `export-logs`, `WIFISENTINEL_PORTAL_HELPER_STATUS_CMD`; canlı kontrol kurulu araç ister.
+### Servis olarak çalıştırma
+
+Linux `systemd --user`, `ExecStart=%h/.local/bin/gsbwifi-alive run`, `Restart=on-failure`; `systemctl --user enable --now gsbwifi-alive`. macOS `launchd`, Windows Görev Zamanlayıcı oturum açınca. Root gerekmez. Konsol ilerlemesi yalnızca terminal; log dosyası sürer. Destek: `check --log-level debug`, `once`, `logs inspect`, `logs --export`. NerveDispatch/wifiSentinel `status --json`, `paths --json`, `login-now`, `export-logs`, `WIFISENTINEL_PORTAL_HELPER_STATUS_CMD`; canlı kontrol kurulu araç ister.
 
 ## 7. Güvenlik ve Kırmızı Çizgiler
 
